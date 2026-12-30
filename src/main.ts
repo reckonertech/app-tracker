@@ -210,6 +210,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       const data = await res.json();
       if (!data.ok) {
         const msg = data.error || 'Server error';
+        if (msg === 'Please sign in again.' && sessionToken) { showToast('warning', 'Session Ended', msg); endSession(); doLogout(); }
         if (msg.startsWith('SESSION_REPLACED') || msg.startsWith('SESSION_EXPIRED')) { showToast('warning', 'Session Ended', msg.replace(/^SESSION_\w+:\s*/, '')); doLogout(); }
         throw new Error(msg);
       }
@@ -229,7 +230,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       errBox.classList.add('hidden'); loader.classList.remove('hidden');
       try {
         const data = await callApi('login', { forceLogin });
-        activePerms = data.user; sessionToken = data.sessionToken;
+        activePerms = data.user; sessionToken = data.sessionToken; idleMinutes = data.idleMinutes || 30;
         document.getElementById('folderStage').classList.add('is-open');
         setTimeout(() => { document.getElementById('loginView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden'); setupRoleUI(); startIdleWatcher(); }, 280);
       } catch (err) {
@@ -244,32 +245,46 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       document.getElementById('deviceModal').classList.add('hidden'); await attemptLogin(true); setBtnLoading(btn, false);
     });
 
-    function resetIdleTimer() { idleRemainingSec = idleMinutes * 60; }
-    ['click', 'keydown', 'mousemove'].forEach(evt => document.addEventListener(evt, resetIdleTimer));
+    let lastActivity = Date.now();
+    // Frees the server session. Works even after the Google token has expired.
+    function endSession() {
+      if (!sessionToken) return;
+      fetch(SCRIPT_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'logout', email: activePerms.email, sessionToken }) }).catch(() => {});
+    }
+    // Uses the clock, so it stays correct after the tab or computer sleeps
+    function checkIdle() {
+      if (!sessionToken || document.getElementById('appView').classList.contains('hidden')) return false;
+      idleRemainingSec = Math.max(0, Math.ceil(idleMinutes * 60 - (Date.now() - lastActivity) / 1000));
+      document.getElementById('idleCountdown').textContent = `${String(Math.floor(idleRemainingSec/60)).padStart(2,'0')}:${String(idleRemainingSec%60).padStart(2,'0')}`;
+      if (idleRemainingSec > 0) return false;
+      endSession(); doLogout();
+      return true;
+    }
+    function resetIdleTimer() { if (!checkIdle()) lastActivity = Date.now(); }
+    ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(evt => document.addEventListener(evt, resetIdleTimer, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
     function startIdleWatcher() {
-      resetIdleTimer(); if (idleInterval) clearInterval(idleInterval);
-      idleInterval = setInterval(() => {
-        if (document.getElementById('appView').classList.contains('hidden')) return;
-        idleRemainingSec--;
-        document.getElementById('idleCountdown').textContent = `${String(Math.floor(idleRemainingSec/60)).padStart(2,'0')}:${String(idleRemainingSec%60).padStart(2,'0')}`;
-        if (idleRemainingSec <= 0) doLogout();
-      }, 1000);
+      lastActivity = Date.now(); if (idleInterval) clearInterval(idleInterval);
+      idleInterval = setInterval(checkIdle, 1000);
     }
 
     function doLogout() {
+      if (!sessionToken) return;
+      sessionToken = '';
       if (idleInterval) clearInterval(idleInterval);
+      document.querySelectorAll('[id$="Modal"]').forEach(el => el.classList.add('hidden'));
       stopAreaRates();
       const appEl = document.getElementById('appView'), loginEl = document.getElementById('loginView');
       appEl.style.transition = 'opacity 0.28s ease, transform 0.28s ease'; appEl.style.opacity = '0'; appEl.style.transform = 'scale(0.98)';
       setTimeout(() => {
         appEl.classList.add('hidden'); appEl.style.opacity = ''; appEl.style.transform = '';
         document.getElementById('folderStage').classList.remove('is-open'); loginEl.classList.remove('hidden');
-        idToken = ''; sessionToken = ''; activePerms = {}; entries = [];
+        idToken = ''; activePerms = {}; entries = [];
         showToast('info', 'Signed Out', 'You have been signed out safely.');
       }, 280);
     }
     document.getElementById('logoutBtn').addEventListener('click', () => {
-      openConfirm('Confirm Sign Out', 'Are you sure you want to sign out of Application Tracker?', async () => { try { await callApi('logout'); } catch (_) {} doLogout(); });
+      openConfirm('Confirm Sign Out', 'Are you sure you want to sign out of Application Tracker?', async () => { endSession(); doLogout(); });
     });
 
     async function setupRoleUI() {
@@ -496,7 +511,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     async function loadSecuritySettings() {
       try {
         const d = await callApi('getSecuritySettings');
-        if (d.config) { document.getElementById('cfgMaxAttempts').value = d.config.maxAttempts; document.getElementById('cfgTimeoutMin').value = d.config.timeoutMinutes; }
+        if (d.config) { document.getElementById('cfgMaxAttempts').value = d.config.maxAttempts; document.getElementById('cfgTimeoutMin').value = d.config.timeoutMinutes; document.getElementById('cfgIdleMin').value = d.config.idleMinutes || 30; }
         const fb = await callApi('getFirebaseSettings');
         if (fb.firebase) {
           document.getElementById('fbProjectId').value = fb.firebase.projectId || '';
@@ -516,7 +531,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 
     function clearLogs(mode) { openConfirm('Delete Activity Logs', `Delete ${mode === 'all' ? 'ALL activity logs' : `logs older than ${mode} days`}?`, async () => { await callApi('clearAuditLogs', { days: mode }); await loadAudit(); showToast('warning', 'Logs Deleted', 'Activity logs cleaned up.'); }); }
     document.getElementById('logPolicyForm').addEventListener('submit', async (e) => { e.preventDefault(); const btn = document.getElementById('saveLogPolBtn'); setBtnLoading(btn, true, 'Saving...'); try { await callApi('saveLogRetention', { retention: document.getElementById('cfgLogRetention').value }); showToast('success', 'Saved', 'Log retention policy updated.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } });
-    document.getElementById('securityForm').addEventListener('submit', async (e) => { e.preventDefault(); const btn = document.getElementById('savePolicyBtn'); setBtnLoading(btn, true, 'Saving...'); try { idleMinutes = Math.max(5, Number(document.getElementById('cfgIdleMin').value)||30); resetIdleTimer(); await callApi('saveSecuritySettings', { maxAttempts: document.getElementById('cfgMaxAttempts').value, timeoutMinutes: document.getElementById('cfgTimeoutMin').value }); showToast('success', 'Policy Saved', 'Security timeout policy updated.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } });
+    document.getElementById('securityForm').addEventListener('submit', async (e) => { e.preventDefault(); const btn = document.getElementById('savePolicyBtn'); setBtnLoading(btn, true, 'Saving...'); try { const r = await callApi('saveSecuritySettings', { idleMinutes: document.getElementById('cfgIdleMin').value, maxAttempts: document.getElementById('cfgMaxAttempts').value, timeoutMinutes: document.getElementById('cfgTimeoutMin').value }); idleMinutes = r.config.idleMinutes || 30; resetIdleTimer(); showToast('success', 'Policy Saved', 'Security timeout policy updated.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } });
     async function clearLockout(btn) { setBtnLoading(btn, true, 'Clearing...'); try { await callApi('clearLockouts'); showToast('info', 'Cleared', 'All login lockouts cleared.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } }
     async function testNotification(btn) {
       const out = document.getElementById('testPushResult');
