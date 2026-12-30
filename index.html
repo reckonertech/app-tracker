@@ -711,9 +711,15 @@
                 <textarea id="fbPrivateKey" rows="2" placeholder="-----BEGIN PRIVATE KEY-----..." class="at-input w-full px-3 py-2 font-mono text-xs resize-none"></textarea>
               </div>
               <div class="sm:col-span-2 flex justify-end">
+                <button id="testPushBtn" type="button" onclick="testNotification(this)" class="px-4 py-2 mr-2 rounded-lg border text-sm font-semibold cursor-pointer" style="border-color: var(--teal); color: var(--teal);">Send Test Notification</button>
                 <button id="saveFbBtn" type="submit" class="clay-btn px-5 py-2 rounded-lg text-white text-sm font-semibold cursor-pointer" style="background-color: var(--teal);">Save Firebase Settings</button>
               </div>
             </form>
+            <div id="testPushResult" class="hidden text-xs space-y-1"></div>
+            <div id="testTokenBox" class="hidden space-y-1">
+              <label class="block text-xs font-semibold">This device's FCM token (for Firebase Console test)</label>
+              <textarea id="testToken" rows="3" readonly onclick="this.select()" class="at-input w-full px-3 py-2 font-mono text-xs resize-none"></textarea>
+            </div>
           </div>
 
           <div class="clay-card p-5 space-y-4">
@@ -1368,6 +1374,35 @@
     document.getElementById('logPolicyForm').addEventListener('submit', async (e) => { e.preventDefault(); const btn = document.getElementById('saveLogPolBtn'); setBtnLoading(btn, true, 'Saving...'); try { await callApi('saveLogRetention', { retention: document.getElementById('cfgLogRetention').value }); showToast('success', 'Saved', 'Log retention policy updated.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } });
     document.getElementById('securityForm').addEventListener('submit', async (e) => { e.preventDefault(); const btn = document.getElementById('savePolicyBtn'); setBtnLoading(btn, true, 'Saving...'); try { idleMinutes = Math.max(5, Number(document.getElementById('cfgIdleMin').value)||30); resetIdleTimer(); await callApi('saveSecuritySettings', { maxAttempts: document.getElementById('cfgMaxAttempts').value, timeoutMinutes: document.getElementById('cfgTimeoutMin').value }); showToast('success', 'Policy Saved', 'Security timeout policy updated.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } });
     async function clearLockout(btn) { setBtnLoading(btn, true, 'Clearing...'); try { await callApi('clearLockouts'); showToast('info', 'Cleared', 'All login lockouts cleared.'); } catch (err) { showToast('error', 'Failed', err.message); } finally { setBtnLoading(btn, false); } }
+    async function testNotification(btn) {
+      const out = document.getElementById('testPushResult');
+      out.innerHTML = ''; out.classList.remove('hidden');
+      document.getElementById('testTokenBox').classList.add('hidden');
+      const log = (ok, text) => { const p = document.createElement('p'); p.textContent = `${ok ? '✓' : '✕'} ${text}`; p.style.color = ok ? 'var(--teal)' : 'var(--error)'; out.appendChild(p); };
+      setBtnLoading(btn, true, 'Testing...');
+      try {
+        if (!messaging) throw new Error('Firebase is not loaded or not configured.');
+        if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('This browser does not support push. On iPhone, add the app to the Home Screen first.');
+        log(true, 'Firebase loaded and browser supported');
+        if (await Notification.requestPermission() !== 'granted') throw new Error('Permission not allowed. Enable notifications in browser site settings.');
+        log(true, 'Notification permission allowed');
+        await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+        const reg = await navigator.serviceWorker.ready;
+        log(true, 'Service worker active');
+        const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
+        if (!token) throw new Error('No push token. Check the VAPID key.');
+        log(true, 'Push token created');
+        document.getElementById('testToken').value = token;
+        document.getElementById('testTokenBox').classList.remove('hidden');
+        await callApi('saveFcmToken', { fcmToken: token });
+        log(true, 'Token saved to server');
+        await reg.showNotification('Test Notification', { body: 'This device can show notifications.' });
+        pushNotification('info', 'Test Notification', 'This device can show notifications.');
+        log(true, 'Local test sent. This does not test sending from the server.');
+      } catch (err) { log(false, err.message); }
+      finally { setBtnLoading(btn, false); }
+    }
+
     document.getElementById('firebaseForm').addEventListener('submit', async (e) => {
       e.preventDefault(); const btn = document.getElementById('saveFbBtn'); setBtnLoading(btn, true, 'Saving...');
       try { await callApi('saveFirebaseSettings', { projectId: document.getElementById('fbProjectId').value, clientEmail: document.getElementById('fbClientEmail').value, privateKey: document.getElementById('fbPrivateKey').value }); document.getElementById('fbPrivateKey').value = ''; await loadSecuritySettings(); showToast('success', 'Firebase Saved', 'Push notification settings saved securely.'); }
