@@ -70,7 +70,15 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     function markAllNotifsRead() { notificationsList = []; saveNotifs(); renderNotifInbox(); showToast('success', 'Notifications Cleared', 'All notifications have been cleared.'); }
     updateNotifBadge();
 
+    function readNotifPrefs() {
+      try { return JSON.parse(localStorage.getItem('recknor_prefs') || '{}'); } catch (_) { return {}; }
+    }
+    const PREF_IDS = { new: 'npNew', status: 'npStatus', security: 'npSecurity' };
+
     function openNotifModal() {
+      const saved = readNotifPrefs();
+      for (const [k, id] of Object.entries(PREF_IDS)) (document.getElementById(id) as HTMLInputElement).checked = saved[k] !== false;
+      (document.getElementById('npEnabled') as HTMLInputElement).checked = saved.enabled !== false;
       document.getElementById('npRowNew').classList.toggle('hidden', !activePerms.view);
       document.getElementById('npRowSecurity').classList.toggle('hidden', !activePerms.settings);
       document.getElementById('notifModal').classList.remove('hidden');
@@ -80,14 +88,27 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     document.getElementById('notifPrefsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('saveNotifBtn');
-      if (!document.getElementById('npEnabled').checked) {
-        closeNotifModal(); showToast('info', 'Notifications Paused', 'Push alerts paused on this device.'); return;
-      }
-      await enablePushAlerts(btn);
+      const enabled = (document.getElementById('npEnabled') as HTMLInputElement).checked;
+      const prefs: any = {};
+      for (const [k, id] of Object.entries(PREF_IDS)) prefs[k] = (document.getElementById(id) as HTMLInputElement).checked;
+      try { localStorage.setItem('recknor_prefs', JSON.stringify({ ...prefs, enabled })); } catch (_) {}
+      if (enabled) await enablePushAlerts(btn, prefs);
+      else await disablePushAlerts();
       closeNotifModal();
     });
 
-    async function enablePushAlerts(btn) {
+    async function disablePushAlerts() {
+      try {
+        if (messaging && Notification.permission === 'granted') {
+          const reg = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+          const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
+          await callApi('saveFcmToken', { fcmToken: token, enabled: false });
+        }
+        showToast('info', 'Notifications Paused', 'Push alerts paused on this device.');
+      } catch (err) { showToast('error', 'Failed', err.message); }
+    }
+
+    async function enablePushAlerts(btn, prefs?) {
       if (!messaging || !('serviceWorker' in navigator)) return showToast('warning', 'Not Configured', 'Add your Firebase config in index.html & firebase-messaging-sw.js first.');
       setBtnLoading(btn, true, 'Enabling...');
       try {
@@ -96,7 +117,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
         const reg = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
         const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
         if (!token) throw new Error('Could not generate push token.');
-        await callApi('saveFcmToken', { fcmToken: token });
+        await callApi('saveFcmToken', { fcmToken: token, prefs });
         showToast('success', 'Push Enabled', 'You will receive alerts based on your role.');
       } catch (err) { showToast('error', 'Push Failed', err.message); }
       finally { setBtnLoading(btn, false); }

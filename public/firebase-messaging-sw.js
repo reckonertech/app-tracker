@@ -17,15 +17,7 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-messaging.onBackgroundMessage((payload) => {
-  const title = (payload.notification && payload.notification.title) || 'Reckoner Application Tracker';
-  const body  = (payload.notification && payload.notification.body)  || 'You have a new update.';
-  self.registration.showNotification(title, {
-    body,
-    badge: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="%23B6891B"/></svg>',
-    data: payload.data || {}
-  });
-});
+// Firebase shows background notifications itself; showing them here again made duplicates.
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

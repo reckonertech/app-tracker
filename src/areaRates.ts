@@ -65,11 +65,33 @@ async function sync() {
     const res = await api('listRates');
     if (!Array.isArray(res.rates)) throw new Error('no rates');
     server = res.rates;
+    alertNearby();
     $('arSync').textContent = 'Synced with Google Sheet';
   } catch {
     $('arSync').textContent = `Could not connect to the Sheet. ${pending().length} record(s) are saved only on this phone (clearing browser data will delete them).`;
   }
   draw();
+}
+
+// Alerts once a day per property when you are within the chosen radius
+async function alertNearby() {
+  if (!here || here.acc > 100) return;
+  const today = new Date().toDateString();
+  let seen: Record<string, string> = {};
+  try { seen = JSON.parse(localStorage.getItem('reckoner_alerted') || '{}'); } catch {}
+  const radius = Number($('arRadius').value), me = L.latLng(here.lat, here.lng);
+  const fresh = [...server, ...pending()].filter(r => me.distanceTo([r.lat, r.lng]) <= radius && seen[r.name] !== today);
+  if (!fresh.length) return;
+  fresh.forEach(r => seen[r.name] = today);
+  try { localStorage.setItem('reckoner_alerted', JSON.stringify(seen)); } catch {}
+  const latest = new Map(fresh.sort((a, b) => a.date.localeCompare(b.date)).map(r => [r.name, r]));
+  const text = [...latest.values()].slice(0, 3).map(r => `${r.name}: ₹${r.rate.toLocaleString('en-IN')}/${r.unit}`).join(', ') + (latest.size > 3 ? ` +${latest.size - 3} more` : '');
+  status(`Nearby: ${text}`);
+  if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+    await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification('Area Rates near you', { body: text });
+  }
 }
 
 function draw() {
@@ -203,6 +225,7 @@ export function startAreaRates() {
   setTimeout(() => map!.invalidateSize(), 100);
   sync();
   if (watch !== null) return;
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   if (!navigator.geolocation) return status('This browser does not support location.');
   centred = false;
   status('Finding your location...');
@@ -211,6 +234,7 @@ export function startAreaRates() {
     status(`Location found (±${Math.round(here.acc)} m)`);
     if (!centred && !searched && !nameQuery && !picked) { map!.setView([here.lat, here.lng], 16); centred = true; }
     draw();
+    alertNearby();
   }, err => status(err.code === 1 ? 'Please allow location permission.' : 'Unable to get location.'), { enableHighAccuracy: true, maximumAge: 5000 });
 }
 
