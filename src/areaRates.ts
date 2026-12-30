@@ -4,6 +4,26 @@ import 'leaflet/dist/leaflet.css';
 interface Rate { id: string; name: string; category?: string; type: string; rate: number; unit: string; lat: number; lng: number; date: string; }
 type Api = (action: string, payload?: any) => Promise<any>;
 
+// One colour and one 3D building per property category
+const COLOURS: Record<string, string> = { Residential: '#15803D', Commercial: '#1D4ED8', Industrial: '#C2410C' };
+const colourOf = (category: string) => COLOURS[category] || '#57534E';
+// Faces are one base colour, lightened or darkened by a see-through layer
+const face = (points: string, c: string, shade = 0) => `<polygon points="${points}" fill="${c}"/>` + (shade ? `<polygon points="${points}" fill="${shade > 0 ? '#fff' : '#000'}" opacity="${Math.abs(shade)}"/>` : '');
+function icon3d(category: string) {
+  const c = colourOf(category);
+  const shapes: Record<string, string> = {
+    // House with a pitched roof
+    Residential: face('8,23 22,29 22,43 8,37', c) + face('22,29 36,23 36,37 22,43', c, -0.28) + face('8,23 15,12 22,29', c, 0.18) + face('15,12 29,6 36,23 22,29', c, -0.45) + face('12,30 17,32 17,41 12,39', '#FEF3C7'),
+    // Tall building with rows of windows
+    Commercial: face('10,13 22,19 22,44 10,38', c) + face('22,19 34,13 34,38 22,44', c, -0.3) + face('10,13 22,7 34,13 22,19', c, 0.4)
+      + [20, 27, 34].map(y => face(`13,${y} 19,${y + 3} 19,${y + 6} 13,${y + 3}`, '#DBEAFE') + face(`25,${y + 3} 31,${y} 31,${y + 3} 25,${y + 6}`, '#93C5FD')).join(''),
+    // Factory with a saw-tooth roof and a chimney
+    Industrial: face('27,6 32,6 32,26 27,28', c, -0.15) + face('4,27 24,37 24,45 4,35', c) + face('24,37 40,29 40,37 24,45', c, -0.3) + face('4,27 4,19 14,32', c, 0.2) + face('14,32 14,24 24,37', c, 0.2)
+      + face('4,19 20,11 30,24 14,32', c, 0.42) + face('14,24 30,16 40,29 24,37', c, 0.42) + face('8,32 13,34.5 13,39.5 8,37', '#FFEDD5')
+  };
+  const other = face('10,22 22,28 22,43 10,37', c) + face('22,28 34,22 34,37 22,43', c, -0.3) + face('10,22 22,16 34,22 22,28', c, 0.4);
+  return `<svg width="44" height="50" viewBox="0 0 44 50" aria-hidden="true" stroke="#fff" stroke-width="0.6" stroke-linejoin="round"><ellipse cx="22" cy="45" rx="17" ry="4" fill="#000" opacity="0.22" stroke="none"/>${shapes[category] || other}</svg>`;
+}
 const KEY = 'reckoner_pending_rates';
 const CATEGORIES: Record<string, string[]> = {
   Residential: ['Flat', 'Bungalow', 'Villa', 'Row House', 'Duplex', 'Residential Plot'],
@@ -80,9 +100,6 @@ function draw() {
     .filter(x => nameQuery ? x.r.name.toLowerCase().includes(nameQuery) : x.d !== null && x.d <= radius)
     .sort((x, y) => sort === 'low' ? perSqft(x.r) - perSqft(y.r) : sort === 'high' ? perSqft(y.r) - perSqft(x.r) : (x.d ?? 0) - (y.d ?? 0));
 
-  // Colours compare the records currently shown, in three equal price bands
-  const values = near.map(x => perSqft(x.r)), min = Math.min(...values), step = (Math.max(...values) - min) / 3;
-  const colour = (r: Rate) => !step ? '#D97706' : perSqft(r) < min + step ? '#15803D' : perSqft(r) <= min + 2 * step ? '#D97706' : '#B91C1C';
   const price = (r: Rate) => `₹${Number(r.rate).toLocaleString('en-IN')}/${esc(r.unit)}`;
   const day = (r: Rate) => esc(r.date.slice(0, 10));
 
@@ -92,12 +109,19 @@ function draw() {
     $('arHistory').innerHTML = rows.length ? `<div class="clay-card p-3 text-sm"><b>History: ${esc(rows[0].name)} (${esc(typeOf(rows[0]))})</b>${rows.map(r => `<div class="flex justify-between py-1"><span>${day(r)}</span><b>${price(r)}</b></div>`).join('')}</div>` : '';
   };
 
-  near.forEach(({ r }) => L.circleMarker([r.lat, r.lng], { radius: 8, color: colour(r), fillOpacity: 0.9 })
-    .bindTooltip(`${esc(r.name)}<br><b>${price(r)}</b>`, { permanent: true, direction: 'top' })
-    .on('click', (e: L.LeafletMouseEvent) => { L.DomEvent.stopPropagation(e); history(keyOf(r)); }).addTo(layer));
+  near.forEach(({ r }) => L.marker([r.lat, r.lng], { icon: L.divIcon({ className: '', html: icon3d(categoryOf(r)), iconSize: [44, 50], iconAnchor: [22, 45] }), title: `${r.name} (${categoryOf(r) || r.type})` })
+    .bindTooltip(`${esc(r.name)}<br><b style="color:${colourOf(categoryOf(r))}">${price(r)}</b>`, { permanent: true, direction: 'top', offset: [0, -42] })
+    .on('click', () => history(keyOf(r))).addTo(layer));
+
+  const where = nameQuery ? 'matching your search' : `within ${radius} m`;
+  const counts = Object.keys(CATEGORIES).map(c => `${c}: ${near.filter(n => categoryOf(n.r) === c).length}`).join(', ');
+  $('arCount').textContent = !nameQuery && !centre ? 'Waiting for your location to count nearby properties.'
+    : near.length ? `${near.length} ${near.length === 1 ? 'property' : 'properties'} found ${where} (${counts})`
+    : `No properties found ${where}${category || type ? ' for the selected filter' : ''}.`;
+  $('arTotal').textContent = `Total saved properties: ${latest.size}`;
 
   $('arList').innerHTML = near.length
-    ? `<div class="clay-card overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr>${['Property Name', 'Property Category', 'Property Type', 'Rate', 'Distance', 'Coordinates', 'Date'].map(h => `<th class="px-3 py-2">${h}</th>`).join('')}</tr></thead><tbody>${near.map(({ r, d }, i) => `<tr><td class="px-3 py-2"><button type="button" data-i="${i}" class="underline cursor-pointer font-semibold">${esc(r.name)}</button></td><td class="px-3 py-2">${esc(categoryOf(r))}</td><td class="px-3 py-2">${esc(typeOf(r))}</td><td class="px-3 py-2 font-bold whitespace-nowrap" style="color:${colour(r)}">${price(r)}</td><td class="px-3 py-2 whitespace-nowrap">${d === null ? '-' : `${d} m`}</td><td class="px-3 py-2 whitespace-nowrap">${coordText(r)}</td><td class="px-3 py-2 whitespace-nowrap">${day(r)}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="clay-card overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr>${['Property Name', 'Property Category', 'Property Type', 'Rate', 'Distance', 'Coordinates', 'Date'].map(h => `<th class="px-3 py-2">${h}</th>`).join('')}</tr></thead><tbody>${near.map(({ r, d }, i) => `<tr><td class="px-3 py-2"><button type="button" data-i="${i}" class="underline cursor-pointer font-semibold">${esc(r.name)}</button></td><td class="px-3 py-2">${esc(categoryOf(r))}</td><td class="px-3 py-2">${esc(typeOf(r))}</td><td class="px-3 py-2 font-bold whitespace-nowrap" style="color:${colourOf(categoryOf(r))}">${price(r)}</td><td class="px-3 py-2 whitespace-nowrap">${d === null ? '-' : `${d} m`}</td><td class="px-3 py-2 whitespace-nowrap">${coordText(r)}</td><td class="px-3 py-2 whitespace-nowrap">${day(r)}</td></tr>`).join('')}</tbody></table></div>`
     : `<p class="text-sm" style="color:var(--muted)">${nameQuery ? 'No property matches that name.' : centre ? `No records within ${radius} m.` : 'Waiting for your location. You can search in the meantime.'}</p>`;
   $('arList').querySelectorAll('button').forEach((btn: any) => btn.addEventListener('click', () => { const { r } = near[Number(btn.dataset.i)]; map!.setView([r.lat, r.lng], 17); history(keyOf(r)); }));
   const open = $('arHistory').dataset.key;
@@ -113,6 +137,7 @@ function fillTypes(categoryId: string, typeId: string, allLabel?: string) {
 
 export function initAreaRates(callApi: Api) {
   api = callApi;
+  $('arLegend').innerHTML = Object.keys(COLOURS).map(c => `<span class="flex items-center gap-1 font-semibold" style="color:${COLOURS[c]}">${icon3d(c)}${c}</span>`).join('');
   const names = Object.keys(CATEGORIES);
   $('arCategory').replaceChildren(...names.map(c => new Option(c)));
   $('arFilterCategory').replaceChildren(new Option('All categories', ''), ...names.map(c => new Option(c)));
