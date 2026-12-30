@@ -241,7 +241,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
         const t = btn.dataset.tab; let show = false;
         if (t === 'dashboard' || t === 'entries') show = activePerms.view;
         if (t === 'new') show = activePerms.add;
-        if (t === 'rates') show = activePerms.view;
+        if (t === 'rates') show = false; // shown by checkRatesAccess
         if (t === 'tools') show = activePerms.exp || activePerms.imp;
         if (t === 'audit' || t === 'settings') show = activePerms.settings;
         btn.classList.toggle('hidden', !show);
@@ -251,6 +251,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       document.getElementById('rangeDelBtn').classList.toggle('hidden', !activePerms.del);
       document.getElementById('dashAddBtn').classList.toggle('hidden', !activePerms.add);
       switchTab(activePerms.view ? 'dashboard' : 'new');
+      checkRatesAccess();
       if (activePerms.view) await loadEntries();
       if (activePerms.settings) { await loadUsers(); await loadAudit(); await loadSecuritySettings(); }
     }
@@ -264,10 +265,17 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     }
     // Web app URL of the Apps Script attached to the rates sheet
     const RATES_URL = 'https://script.google.com/macros/s/AKfycbwisH_jom5xj89ojalHQpRIcpZawr8MU_VHm6CTZkDPghNrdkb5YH0wRazKcfnZTJtW/exec';
-    initAreaRates(async (action: string, payload: any = {}) => {
+    async function ratesApi(action: string, payload: any = {}) {
       const res = await fetch(RATES_URL, { method: 'POST', body: JSON.stringify({ action, idToken, sessionToken, email: activePerms.email, ...payload }) });
       return res.json();
-    });
+    }
+    initAreaRates(ratesApi);
+    async function checkRatesAccess() {
+      if (!activePerms.view) return;
+      let allowed = true;
+      try { const r = await ratesApi('myAccess'); if (r.ok) allowed = r.allowed !== false; } catch (_) {}
+      document.querySelector('.nav-item[data-tab="rates"]').classList.toggle('hidden', !allowed || !activePerms.view);
+    }
     document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
     async function loadEntries(btn?: any) {
@@ -431,7 +439,19 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       reader.readAsText(file);
     });
 
-    async function loadUsers() { try { const d = await callApi('listUsers'); users = d.users || []; renderUsers(); } catch (_) {} }
+    let rateAccess: Record<string, boolean> | null = null; // null until the rates backend answers
+    async function loadUsers() {
+      try { const d = await callApi('listUsers'); users = d.users || []; renderUsers(); } catch (_) { return; }
+      try { const r = await ratesApi('listAccess'); rateAccess = r.ok ? r.access : null; renderUsers(); } catch (_) {}
+    }
+    async function toggleRates(idx, allowed) {
+      const email = users[idx].email.toLowerCase();
+      try {
+        const r = await ratesApi('setAccess', { target: email, allowed });
+        if (!r.ok) throw new Error(r.error);
+        rateAccess[email] = allowed; showToast('success', 'Updated', `Area Rates ${allowed ? 'allowed' : 'removed'} for ${email}.`);
+      } catch (err) { renderUsers(); showToast('error', 'Failed', err.message); }
+    }
     async function loadAudit() { try { const d = await callApi('getAuditLog'); auditLogs = d.logs || []; if (d.retention) document.getElementById('cfgLogRetention').value = d.retention; renderAudit(); } catch (_) {} }
     async function loadSecuritySettings() {
       try {
@@ -502,14 +522,25 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
           <td class="px-3 py-2.5 font-medium">${u.email}</td>
           <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background-color: var(--teal-bg); color: var(--teal);">${u.role}</span></td>
           ${['view','add','edit','del','exp','imp','notify'].map(k => `<td class="px-2 py-2.5 text-center"><input type="checkbox" ${u[k]?'checked':''} ${u.locked?'disabled':''} onchange="togglePerm(${u.idx}, '${k}', this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>`).join('')}
+          <td class="px-2 py-2.5 text-center"><input type="checkbox" aria-label="Area Rates access" ${u.locked || (rateAccess && rateAccess[u.email.toLowerCase()] !== false) ? 'checked' : ''} ${u.locked || !rateAccess ? 'disabled' : ''} onchange="toggleRates(${u.idx}, this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>
           <td class="px-2 py-2.5 text-center">${u.locked ? '<span class="text-[11px]" style="color:var(--teal);">Active</span>' : `<button onclick="toggleSuspend(${u.idx})" class="px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer" style="background-color:${u.suspended?'var(--error-bg)':'var(--teal-bg)'}; color:${u.suspended?'var(--error)':'var(--teal)'};">${u.suspended?'Suspended':'Active'}</button>`}</td>
           <td class="px-3 py-2.5 text-right">${u.locked ? '<span class="text-[11px]" style="color: var(--muted);">Owner</span>' : `<button onclick="removeUser(${u.idx})" class="text-xs font-bold underline cursor-pointer" style="color: var(--error);">Remove</button>`}</td>
-        </tr>`).join('') : `<tr><td colspan="11" class="px-4 py-6 text-center text-xs">No matching users.</td></tr>`;
+        </tr>`).join('') : `<tr><td colspan="12" class="px-4 py-6 text-center text-xs">No matching users.</td></tr>`;
     }
     document.getElementById('userSearch').addEventListener('input', renderUsers);
     document.getElementById('userRoleFilter').addEventListener('change', renderUsers);
     async function togglePerm(idx, key, val) { users[idx][key] = val; try { await callApi('saveUser', { target: users[idx] }); showToast('success', 'Updated', 'Permission saved.'); } catch (err) { showToast('error', 'Failed', err.message); } }
-    async function toggleSuspend(idx) { users[idx].suspended = !users[idx].suspended; try { await callApi('saveUser', { target: users[idx] }); renderUsers(); showToast('warning', 'Updated', `${users[idx].email} ${users[idx].suspended ? 'Suspended' : 'Active'}.`); } catch (err) { showToast('error', 'Failed', err.message); } }
+    async function setSuspended(user, suspended) {
+      try {
+        await callApi('saveUser', { target: { ...user, suspended } });
+        user.suspended = suspended; renderUsers(); showToast('warning', 'Updated', `${user.email} ${suspended ? 'Suspended' : 'Active'}.`);
+      } catch (err) { showToast('error', 'Failed', err.message); }
+    }
+    function toggleSuspend(idx) {
+      const user = users[idx];
+      if (user.suspended) return setSuspended(user, false);
+      openConfirm('Suspend User', `Suspend access for ${user.email}?`, () => setSuspended(user, true));
+    }
     function removeUser(idx) { const email = users[idx].email; openConfirm('Remove User', `Revoke access for ${email}?`, async () => { await callApi('deleteUser', { email }); await loadUsers(); showToast('warning', 'Removed', `Access revoked for ${email}.`); }); }
     document.getElementById('addUserForm').addEventListener('submit', async (e) => {
       e.preventDefault(); const btn = document.getElementById('addUserBtn'); setBtnLoading(btn, true, 'Saving...');
@@ -534,6 +565,6 @@ function openSatelliteMap() {
 }
 
 // Used by onclick="..." handlers in HTML
-Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleSidebar, toggleSuspend });
+Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
 
 export {};
