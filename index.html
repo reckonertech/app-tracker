@@ -775,8 +775,9 @@
           <div class="clay-card p-5 space-y-4">
             <h3 class="font-bold text-sm">Add or Update User Gmail</h3>
             <form id="addUserForm" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div class="md:col-span-5"><label class="block text-xs font-semibold mb-1">Gmail Address</label><input id="uEmail" type="email" required placeholder="employee@gmail.com" class="at-input w-full px-3 py-2" /></div>
-              <div class="md:col-span-4">
+              <div class="md:col-span-3"><label class="block text-xs font-semibold mb-1">Name</label><input id="uName" type="text" maxlength="40" placeholder="Full name" class="at-input w-full px-3 py-2" /></div>
+              <div class="md:col-span-4"><label class="block text-xs font-semibold mb-1">Gmail Address</label><input id="uEmail" type="email" required placeholder="employee@gmail.com" class="at-input w-full px-3 py-2" /></div>
+              <div class="md:col-span-3">
                 <label class="block text-xs font-semibold mb-1">Access Preset</label>
                 <select id="uPreset" class="at-input w-full px-3 py-2">
                   <option value="staff">Staff (Add Entry Only)</option>
@@ -785,7 +786,7 @@
                   <option value="admin">Admin (Full Access + Import + Settings)</option>
                 </select>
               </div>
-              <div class="md:col-span-3"><button id="addUserBtn" type="submit" class="clay-btn w-full py-2 rounded-lg text-white text-sm font-semibold cursor-pointer" style="background-color: var(--teal);">Save Access</button></div>
+              <div class="md:col-span-2"><button id="addUserBtn" type="submit" class="clay-btn w-full py-2 rounded-lg text-white text-sm font-semibold cursor-pointer" style="background-color: var(--teal);">Save Access</button></div>
             </form>
           </div>
 

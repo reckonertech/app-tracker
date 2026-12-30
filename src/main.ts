@@ -590,7 +590,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       const filtered = users.map((u, idx) => ({ ...u, idx })).filter(u => (!q || `${u.email} ${names[u.email] || ''}`.toLowerCase().includes(q)) && (!rf || u.role === rf));
       document.getElementById('usersBody').innerHTML = filtered.length ? filtered.map(u => `
         <tr>
-          <td class="px-3 py-2.5 font-medium">${who(u.email)}<div class="text-[11px]" style="color:var(--muted);">${names[u.email] ? u.email : ''} <button type="button" class="underline cursor-pointer" data-name="${safeText(u.email)}">Edit name</button></div></td>
+          <td class="px-3 py-2.5 font-medium">${who(u.email)}<div class="text-[11px]" style="color:var(--muted);">${names[u.email] ? u.email : ''} <button type="button" class="ml-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer hover:opacity-80" style="border-color:var(--teal); color:var(--teal); background-color:var(--input-bg);" data-name="${safeText(u.email)}">✎ Edit name</button></div></td>
           <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background-color: var(--teal-bg); color: var(--teal);">${u.role}</span></td>
           ${['view','add','edit','del','exp','imp','notify'].map(k => `<td class="px-2 py-2.5 text-center"><input type="checkbox" ${u[k]?'checked':''} ${u.locked?'disabled':''} onchange="togglePerm(${u.idx}, '${k}', this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>`).join('')}
           <td class="px-2 py-2.5 text-center"><input type="checkbox" aria-label="Area Rates access" ${u.locked || (rateAccess && rateAccess[u.email.toLowerCase()] !== false) ? 'checked' : ''} ${u.locked || !rateAccess ? 'disabled' : ''} onchange="toggleRates(${u.idx}, this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>
@@ -615,9 +615,9 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     function removeUser(idx) { const email = users[idx].email; openConfirm('Remove User', `Revoke access for ${email}?`, async () => { await callApi('deleteUser', { email }); await loadUsers(); showToast('warning', 'Removed', `Access revoked for ${email}.`); }); }
     document.getElementById('addUserForm').addEventListener('submit', async (e) => {
       e.preventDefault(); const btn = document.getElementById('addUserBtn'); setBtnLoading(btn, true, 'Saving...');
-      const email = document.getElementById('uEmail').value.trim().toLowerCase(), preset = document.getElementById('uPreset').value;
+      const email = document.getElementById('uEmail').value.trim().toLowerCase(), preset = document.getElementById('uPreset').value, name = (document.getElementById('uName') as HTMLInputElement).value.trim();
       const map = { staff:{role:'Staff',view:false,add:true,edit:false,del:false,exp:false,imp:false,notify:true,suspended:false}, editor:{role:'Manager',view:true,add:true,edit:true,del:false,exp:true,imp:false,notify:true,suspended:false}, viewer:{role:'Viewer',view:true,add:false,edit:false,del:false,exp:false,imp:false,notify:true,suspended:false}, admin:{role:'Admin',view:true,add:true,edit:true,del:true,exp:true,imp:true,notify:true,suspended:false} };
-      try { await callApi('saveUser', { target: { email, ...map[preset] } }); e.target.reset(); await loadUsers(); showToast('success', 'Saved', `${email} added.`); }
+      try { await callApi('saveUser', { target: { email, ...map[preset] } }); if (name) await callApi('saveName', { email, name }); e.target.reset(); await loadUsers(); showToast('success', 'Saved', `${email} added.`); }
       catch (err) { showToast('error', 'Failed', err.message); }
       finally { setBtnLoading(btn, false); }
     });
