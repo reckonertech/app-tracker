@@ -1,7 +1,7 @@
 {
-  "name": "Recknor Application Tracker",
-  "short_name": "Recknor App",
-  "description": "Property Loan Application Tracker — Recknor Technical Services Private Limited",
+  "name": "Reckoner Application Tracker",
+  "short_name": "Reckoner App",
+  "description": "Property Loan Application Tracker — Reckoner Technical Services Private Limited",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FAF8F4",

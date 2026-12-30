@@ -1,5 +1,5 @@
 // ============================================================================
-// Recknor Technical Services Private Limited — Firebase Background Push Worker
+// Reckoner Technical Services Private Limited — Firebase Background Push Worker
 // Upload this file to the ROOT of your GitHub Pages repo alongside index.html.
 // Replace FIREBASE_CONFIG values with your Firebase Web App config.
 // ============================================================================
@@ -18,7 +18,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const title = (payload.notification && payload.notification.title) || 'Recknor Application Tracker';
+  const title = (payload.notification && payload.notification.title) || 'Reckoner Application Tracker';
   const body  = (payload.notification && payload.notification.body)  || 'You have a new update.';
   self.registration.showNotification(title, {
     body,
