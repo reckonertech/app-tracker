@@ -110,7 +110,7 @@ function draw() {
   };
 
   near.forEach(({ r }) => L.marker([r.lat, r.lng], { icon: L.divIcon({ className: '', html: icon3d(categoryOf(r)), iconSize: [44, 50], iconAnchor: [22, 45] }), title: `${r.name} (${categoryOf(r) || r.type})` })
-    .bindTooltip(`${esc(r.name)}<br><b style="color:${colourOf(categoryOf(r))}">${price(r)}</b>`, { permanent: true, direction: 'top', offset: [0, -42] })
+    .bindTooltip(`<div class="ar-tip-type" style="background:${colourOf(categoryOf(r))}">${esc(typeOf(r))}</div><div class="ar-tip-body"><div class="ar-tip-name">${esc(r.name)}</div><div class="ar-tip-rate" style="color:${colourOf(categoryOf(r))}">₹${Number(r.rate).toLocaleString('en-IN')}<small>/${esc(r.unit)}</small></div></div>`, { permanent: true, direction: 'top', offset: [0, -42], className: 'ar-tip', interactive: true })
     .on('click', () => history(keyOf(r))).addTo(layer));
 
   const where = nameQuery ? 'matching your search' : `within ${radius} m`;
