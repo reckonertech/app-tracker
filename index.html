@@ -220,7 +220,7 @@
   </div>
 
   <!-- SCREEN 1: POLISHED LOGIN -->
-  <main id="loginView" class="flex-1 login-backdrop flex items-center justify-center p-4 sm:p-6">
+  <main id="loginView" class="flex-1 login-backdrop flex flex-col items-center justify-center p-4 sm:p-6">
     <div class="clay-card w-full max-w-[430px] overflow-hidden">
       <div class="h-2 w-full" style="background: linear-gradient(90deg, var(--teal), #D9A05B);"></div>
 
@@ -270,6 +270,9 @@
         </div>
       </div>
     </div>
+      <footer class="w-full pt-4 pb-3 px-4 text-center text-[11px]" style="color: var(--muted);">
+        &copy; <span class="copyright-year">2026</span> Recknor Technical Services Private Limited. All rights reserved.
+      </footer>
   </main>
 
   <!-- SCREEN 2: AUTHENTICATED APP WITH FLOATING ROUNDED SIDEBAR -->
@@ -346,17 +349,22 @@
     </aside>
 
     <div class="flex-1 flex flex-col min-w-0">
-      <header class="lg:hidden mx-3 mt-3 rounded-2xl border-[1.5px] border-b-[4px] px-3.5 py-2.5 flex items-center justify-between shadow-sm" style="background-color: var(--card); border-color: var(--border); border-bottom-color: var(--card-edge);">
-        <button onclick="toggleSidebar(true)" class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer" style="border-color: var(--border); background-color: var(--input-bg);">
-          ☰ Menu
-        </button>
-        <span class="font-serif-title font-bold text-sm sm:text-base truncate px-2">Application Tracker</span>
+      <header class="mx-3 mt-3 lg:mx-2 lg:mt-0 lg:mb-4 rounded-2xl border-[1.5px] border-b-[4px] px-3.5 lg:px-5 py-2.5 flex items-center justify-between shadow-sm" style="background-color: var(--card); border-color: var(--border); border-bottom-color: var(--card-edge);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer shrink-0" style="border-color: var(--border); background-color: var(--input-bg);">
+            ☰ Menu
+          </button>
+          <div class="flex flex-col lg:flex-row lg:items-center lg:gap-2.5 min-w-0">
+          <span class="font-serif-title font-bold text-sm sm:text-base truncate">Application Tracker</span>
+          <span class="text-[10px] lg:text-xs truncate lg:pl-2 lg:border-l" style="color: var(--muted); border-color: var(--border);">Recknor Technical Services Private Limited</span>
+          </div>
+        </div>
         <div class="flex items-center gap-2 shrink-0">
           <button type="button" onclick="openNotifInbox()" aria-label="Notifications" title="Notifications" class="relative w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors" style="border-color: var(--border); background-color: var(--input-bg); color: var(--teal);">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-white" style="background-color: var(--error);">0</span>
           </button>
-          <span id="mobileRoleTag" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0" style="background-color: var(--teal-bg); color: var(--teal);"></span>
+          <span id="mobileRoleTag" class="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full shrink-0" style="background-color: var(--teal-bg); color: var(--teal);"></span>
         </div>
       </header>
 
@@ -758,6 +766,9 @@
         </section>
 
       </div>
+      <footer class="mt-auto pt-4 pb-3 px-4 text-center text-[11px]" style="color: var(--muted);">
+        &copy; <span class="copyright-year">2026</span> Recknor Technical Services Private Limited. All rights reserved.
+      </footer>
     </div>
   </div>
 
@@ -1012,6 +1023,7 @@
 
     document.documentElement.classList.remove('dark');
     document.getElementById('inDate').value = new Date().toISOString().split('T')[0];
+    document.querySelectorAll('.copyright-year').forEach(el => el.textContent = new Date().getFullYear());
 
     let idToken = '', sessionToken = '', activePerms = {}, entries = [], users = [], auditLogs = [], formStatus = 'Pending', idleMinutes = 30, idleRemainingSec = 1800, idleInterval = null;
 
@@ -1034,7 +1046,7 @@
       if (isLoading) {
         if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
         btn.disabled = true; btn.classList.add('opacity-75', 'cursor-wait');
-        btn.innerHTML = `<svg class="animate-spin h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>${loadingText || 'Loading...'}</span>`;
+        btn.innerHTML = `<span class="flex items-center justify-center gap-2"><svg class="animate-spin h-4 w-4 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>${loadingText || 'Loading...'}</span></span>`;
       } else {
         btn.disabled = false; btn.classList.remove('opacity-75', 'cursor-wait');
         if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
