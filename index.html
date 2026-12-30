@@ -306,7 +306,10 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
             New Entry
           </button>
-          <button data-tab="rates" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-left cursor-pointer transition-colors">📍 Area Rates</button>
+          <button data-tab="rates" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-left cursor-pointer transition-colors">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Area Rates
+          </button>
           <button data-tab="tools" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-left cursor-pointer transition-colors">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Import / Export
@@ -535,7 +538,7 @@
                 <div>
                   <label class="block text-sm font-semibold mb-1">Bank Name *</label>
                   <input id="inBank" type="text" required placeholder="e.g. SBI / HDFC" class="at-input w-full min-h-[44px] px-3" />
-                <button type="button" onclick="openSatelliteMap()" class="mt-2 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" style="border-color: var(--teal); color: var(--teal);">Current location satellite map par dekho</button>
+                <button type="button" onclick="openSatelliteMap()" class="mt-2 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" style="border-color: var(--teal); color: var(--teal);">View current location on satellite map</button>
                 </div>
                 <div>
                   <label class="block text-sm font-semibold mb-1">Date of Request *</label>
@@ -564,22 +567,32 @@
 
         <!-- TAB 4: IMPORT / EXPORT -->
         <section id="tab-rates" class="tab-panel hidden space-y-3">
-          <div class="clay-card p-4 flex flex-wrap items-center gap-3 text-sm">
-            <label for="arRadius" class="font-semibold">Radius</label>
-            <select id="arRadius" class="at-input px-3 py-2"><option value="300">300 m</option><option value="500">500 m</option></select>
-            <select id="arFilter" aria-label="Property type filter" class="at-input px-3 py-2"><option value="">All types</option><option>Flat</option><option>Row House</option><option>Bungalow</option><option>Plot</option><option>Shop</option><option>Office</option><option>Other</option></select>
-            <select id="arSort" aria-label="Sort by" class="at-input px-3 py-2"><option value="near">Nearest first</option><option value="low">Rate: low to high</option><option value="high">Rate: high to low</option></select>
+          <form id="arSearchForm" class="clay-card p-4 flex flex-wrap items-end gap-2 text-sm">
+            <label class="block font-semibold flex-1 min-w-[220px]"><span class="block mb-1">Search property</span><input id="arSearch" type="search" placeholder="Property name or latitude, longitude" class="at-input w-full min-h-[44px] px-3 font-normal" /></label>
+            <button type="submit" class="clay-btn px-4 min-h-[44px] rounded-lg text-white font-semibold cursor-pointer" style="background-color:var(--teal)">Search</button>
+            <button type="button" id="arClear" class="px-4 min-h-[44px] rounded-lg border font-semibold cursor-pointer" style="border-color:var(--teal);color:var(--teal)">Clear</button>
+          </form>
+          <div class="clay-card p-4 flex flex-wrap items-end gap-3 text-sm">
+            <label class="block font-semibold "><span class="block mb-1">Radius</span><select id="arRadius" class="at-input w-full min-h-[44px] px-3 font-normal"><option value="300">300 m</option><option value="500">500 m</option></select></label>
+            <label class="block font-semibold "><span class="block mb-1">Property Category</span><select id="arFilterCategory" class="at-input w-full min-h-[44px] px-3 font-normal"></select></label>
+            <label class="block font-semibold "><span class="block mb-1">Property Type</span><select id="arFilter" class="at-input w-full min-h-[44px] px-3 font-normal"></select></label>
+            <label class="block font-semibold "><span class="block mb-1">Sort By</span><select id="arSort" class="at-input w-full min-h-[44px] px-3 font-normal"><option value="near">Nearest first</option><option value="low">Rate: low to high</option><option value="high">Rate: high to low</option></select></label>
             <span class="w-full text-xs"><b style="color:#15803D">● Low</b> &nbsp; <b style="color:#D97706">● Medium</b> &nbsp; <b style="color:#B91C1C">● High</b></span>
-            <span id="arStatus" aria-live="polite"></span>
+            <span id="arStatus" aria-live="polite" class="w-full"></span>
             <span id="arSync" class="w-full text-xs" style="color:var(--muted)"></span>
           </div>
           <div id="arMap" class="rounded-xl border" style="height:420px; position:relative; z-index:0; color:#1F1A14"></div>
-          <form id="arForm" class="clay-card p-4 grid grid-cols-2 md:grid-cols-5 gap-2 text-sm">
-            <input id="arName" required aria-label="Property name" placeholder="Property name" class="at-input px-3 py-2 col-span-2 md:col-span-1" />
-            <select id="arType" aria-label="Type" class="at-input px-3 py-2"><option>Flat</option><option>Row House</option><option>Bungalow</option><option>Plot</option><option>Shop</option><option>Office</option><option>Other</option></select>
-            <input id="arRate" type="number" min="1" step="any" required aria-label="Rate" placeholder="Rate ₹" class="at-input px-3 py-2" />
-            <select id="arUnit" aria-label="Unit" class="at-input px-3 py-2"><option>sq ft</option><option>sq m</option></select>
-            <button type="submit" class="clay-btn rounded-lg text-white font-semibold py-2 cursor-pointer" style="background-color:var(--teal)">Save Here</button>
+          <form id="arForm" class="clay-card p-4 grid grid-cols-2 gap-3 text-sm">
+            <h3 class="col-span-2 font-serif-title text-lg font-bold">Add Property Rate</h3>
+            <label class="block font-semibold col-span-2"><span class="block mb-1">Property Name</span><input id="arName" required class="at-input w-full min-h-[44px] px-3 font-normal" /></label>
+            <label class="block font-semibold col-span-2"><span class="block mb-1">Coordinates (Latitude, Longitude)</span><input id="arCoords" required placeholder="19.997500, 73.789800" class="at-input w-full min-h-[44px] px-3 font-normal" /></label>
+            <button type="button" id="arMine" class="px-4 min-h-[44px] rounded-lg border font-semibold cursor-pointer" style="border-color:var(--teal);color:var(--teal)">Use My Location</button>
+            <span class="text-xs self-center" style="color:var(--muted)">You can also tap the map or paste coordinates.</span>
+            <label class="block font-semibold "><span class="block mb-1">Property Category</span><select id="arCategory" class="at-input w-full min-h-[44px] px-3 font-normal"></select></label>
+            <label class="block font-semibold "><span class="block mb-1">Property Type</span><select id="arType" class="at-input w-full min-h-[44px] px-3 font-normal"></select></label>
+            <label class="block font-semibold "><span class="block mb-1">Rate (₹)</span><input id="arRate" type="number" min="1" step="any" required class="at-input w-full min-h-[44px] px-3 font-normal" /></label>
+            <label class="block font-semibold "><span class="block mb-1">Unit</span><select id="arUnit" class="at-input w-full min-h-[44px] px-3 font-normal"><option>sq ft</option><option>sq m</option></select></label>
+            <button type="submit" class="clay-btn col-span-2 min-h-[48px] rounded-lg text-white font-semibold cursor-pointer" style="background-color:var(--teal)">Save Property</button>
           </form>
           <div id="arList" class="space-y-2"></div>
           <div id="arHistory"></div>
