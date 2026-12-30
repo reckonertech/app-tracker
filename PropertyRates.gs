@@ -1,6 +1,6 @@
-// Apps Script mein nayi file banakar paste karein. Delete function jaan-boojhkar nahi hai.
+// Paste into a new Apps Script file. There is intentionally no delete function.
 function rateSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(); // standalone script ho to openById use karein
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); // use openById for a standalone script
   var sh = ss.getSheetByName('PropertyRates');
   if (!sh) {
     sh = ss.insertSheet('PropertyRates');

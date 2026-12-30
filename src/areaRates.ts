@@ -25,9 +25,9 @@ async function sync() {
     const res = await api('listRates');
     if (!Array.isArray(res.rates)) throw new Error('no rates');
     server = res.rates;
-    $('arSync').textContent = 'Google Sheet se synced';
+    $('arSync').textContent = 'Synced with Google Sheet';
   } catch {
-    $('arSync').textContent = `Sheet se connect nahi hua. ${pending().length} record sirf is phone par hain (browser data clear karne par mit jayenge).`;
+    $('arSync').textContent = `Could not connect to the Sheet. ${pending().length} record(s) are saved only on this phone (clearing browser data will delete them).`;
   }
   draw();
 }
@@ -51,8 +51,8 @@ function draw() {
   near.forEach(({ r }) => L.circleMarker([r.lat, r.lng], { radius: 7, color: '#B6891B', fillOpacity: 0.9 })
     .bindTooltip(`${esc(r.name)}<br><b>${price(r)}</b>`, { permanent: true, direction: 'top' }).addTo(layer));
   $('arList').innerHTML = near.length
-    ? near.map(({ r, d }) => `<div class="clay-card p-3 flex justify-between gap-3 text-sm"><div><b>${esc(r.name)}</b><br>${esc(r.type)} · ${d} m door · ${esc(r.date.slice(0, 10))}</div><b style="color:var(--teal)">${price(r)}</b></div>`).join('')
-    : `<p class="text-sm" style="color:var(--muted)">${radius} m ke andar koi record nahi.</p>`;
+    ? near.map(({ r, d }) => `<div class="clay-card p-3 flex justify-between gap-3 text-sm"><div><b>${esc(r.name)}</b><br>${esc(r.type)} · ${d} m away · ${esc(r.date.slice(0, 10))}</div><b style="color:var(--teal)">${price(r)}</b></div>`).join('')
+    : `<p class="text-sm" style="color:var(--muted)">No records within ${radius} m.</p>`;
 }
 
 export function initAreaRates(callApi: Api) {
@@ -61,10 +61,10 @@ export function initAreaRates(callApi: Api) {
   $('arRadius').addEventListener('change', () => { localStorage.setItem('reckoner_radius', $('arRadius').value); centred = false; if (here && map) map.setView([here.lat, here.lng], $('arRadius').value === '300' ? 17 : 16); draw(); });
   $('arForm').addEventListener('submit', async (e: Event) => {
     e.preventDefault();
-    if (!here) return status('Location abhi nahi mili, thoda ruko.');
-    if (here.acc > 100) return status(`GPS kamzor hai (±${Math.round(here.acc)} m). Khuli jagah mein jaakar Save karo.`);
+    if (!here) return status('Location not found yet. Please wait.');
+    if (here.acc > 100) return status(`Weak GPS (±${Math.round(here.acc)} m). Move to an open area and save.`);
     const record: Rate = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: $('arName').value.trim(), type: $('arType').value, rate: Number($('arRate').value), unit: $('arUnit').value, lat: here.lat, lng: here.lng, date: new Date().toISOString() };
-    if (!record.name || !(record.rate > 0)) return status('Naam aur sahi rate bharo.');
+    if (!record.name || !(record.rate > 0)) return status('Enter a name and a valid rate.');
     setPending([...pending(), record]);
     $('arForm').reset();
     await sync();
@@ -80,15 +80,15 @@ export function startAreaRates() {
   setTimeout(() => map!.invalidateSize(), 100);
   sync();
   if (watch !== null) return;
-  if (!navigator.geolocation) return status('Is browser mein location support nahi hai.');
+  if (!navigator.geolocation) return status('This browser does not support location.');
   centred = false;
-  status('Location dhoond rahe hain...');
+  status('Finding your location...');
   watch = navigator.geolocation.watchPosition(p => {
     here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
-    status(`Location mil gayi (±${Math.round(here.acc)} m)`);
+    status(`Location found (±${Math.round(here.acc)} m)`);
     if (!centred) { map!.setView([here.lat, here.lng], 16); centred = true; }
     draw();
-  }, err => status(err.code === 1 ? 'Location permission Allow karo.' : 'Location nahi mil rahi.'), { enableHighAccuracy: true, maximumAge: 5000 });
+  }, err => status(err.code === 1 ? 'Please allow location permission.' : 'Unable to get location.'), { enableHighAccuracy: true, maximumAge: 5000 });
 }
 
 export function stopAreaRates() {

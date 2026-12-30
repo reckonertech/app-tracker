@@ -516,19 +516,19 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     });
 
 function openSatelliteMap() {
-  if (!navigator.geolocation) return showToast('error', 'Location', 'Is browser mein location support nahi hai.');
+  if (!navigator.geolocation) return showToast('error', 'Location', 'This browser does not support location.');
   const win = window.open('', '_blank');
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
       const url = `https://www.google.com/maps/@?api=1&map_action=map&center=${coords.latitude},${coords.longitude}&zoom=18&basemap=satellite`;
       if (win) { win.opener = null; win.location.href = url; } else window.location.href = url;
     },
-    () => { win?.close(); showToast('error', 'Location', 'Location nahi mili. Permission allow karein.'); },
+    () => { win?.close(); showToast('error', 'Location', 'Unable to get location. Please allow permission.'); },
     { enableHighAccuracy: true, timeout: 15000 }
   );
 }
 
-// HTML ke onclick="..." handlers ke liye
+// Used by onclick="..." handlers in HTML
 Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleSidebar, toggleSuspend });
 
 export {};
