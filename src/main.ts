@@ -73,7 +73,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     function readNotifPrefs() {
       try { return JSON.parse(localStorage.getItem('recknor_prefs') || '{}'); } catch (_) { return {}; }
     }
-    const PREF_IDS = { new: 'npNew', status: 'npStatus', security: 'npSecurity' };
+    const PREF_IDS = { new: 'npNew', status: 'npStatus', rates: 'npRates', security: 'npSecurity' };
 
     function openNotifModal() {
       const saved = readNotifPrefs();
@@ -81,6 +81,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       (document.getElementById('npEnabled') as HTMLInputElement).checked = saved.enabled !== false;
       document.getElementById('npRowNew').classList.toggle('hidden', !activePerms.view);
       document.getElementById('npRowSecurity').classList.toggle('hidden', !activePerms.settings);
+      document.getElementById('npRowRates').classList.toggle('hidden', !!document.querySelector('.nav-item[data-tab="rates"].hidden'));
       document.getElementById('notifModal').classList.remove('hidden');
     }
     function closeNotifModal() { document.getElementById('notifModal').classList.add('hidden'); }
@@ -271,6 +272,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       document.getElementById('importCard').classList.toggle('hidden', !activePerms.imp);
       document.getElementById('rangeDelBtn').classList.toggle('hidden', !activePerms.del);
       document.getElementById('dashAddBtn').classList.toggle('hidden', !activePerms.add);
+      document.getElementById('entriesAddBtn').classList.toggle('hidden', !activePerms.add);
       switchTab(activePerms.view ? 'dashboard' : 'new');
       checkRatesAccess();
       if (activePerms.view) await loadEntries();

@@ -87,7 +87,9 @@ async function alertNearby() {
   const latest = new Map(fresh.sort((a, b) => a.date.localeCompare(b.date)).map(r => [r.name, r]));
   const text = [...latest.values()].slice(0, 3).map(r => `${r.name}: ₹${r.rate.toLocaleString('en-IN')}/${r.unit}`).join(', ') + (latest.size > 3 ? ` +${latest.size - 3} more` : '');
   status(`Nearby: ${text}`);
-  if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+  let prefs: any = {};
+  try { prefs = JSON.parse(localStorage.getItem('recknor_prefs') || '{}'); } catch {}
+  if (prefs.enabled !== false && prefs.rates !== false && 'Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
     await navigator.serviceWorker.register('./firebase-messaging-sw.js');
     const reg = await navigator.serviceWorker.ready;
     reg.showNotification('Area Rates near you', { body: text });

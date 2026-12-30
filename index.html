@@ -463,6 +463,9 @@
 
         <!-- TAB 2: ALL ENTRIES -->
         <section id="tab-entries" class="tab-panel hidden space-y-4">
+          <div class="flex justify-end">
+            <button id="entriesAddBtn" type="button" onclick="switchTab('new')" class="clay-btn px-3.5 py-2 rounded-lg text-white text-sm font-semibold cursor-pointer" style="background-color: var(--teal);">+ Add New Entry</button>
+          </div>
           <div class="clay-card p-4 space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
               <input id="fSearch" type="text" placeholder="Search App No, Name, Address, Remarks..." class="at-input px-3 py-2 lg:col-span-2" />
@@ -545,7 +548,6 @@
                 <div>
                   <label class="block text-sm font-semibold mb-1">Bank Name *</label>
                   <input id="inBank" type="text" required placeholder="e.g. SBI / HDFC" class="at-input w-full min-h-[44px] px-3" />
-                <button type="button" onclick="openSatelliteMap()" class="mt-2 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" style="border-color: var(--teal); color: var(--teal);">View current location on satellite map</button>
                 </div>
                 <div>
                   <label class="block text-sm font-semibold mb-1">Date of Request *</label>
@@ -932,6 +934,9 @@
           </label>
           <label class="flex items-center justify-between p-2.5 rounded-lg border cursor-pointer" style="border-color: var(--border);">
             <span>Status Changed / Entry Updated</span><input id="npStatus" type="checkbox" checked class="w-4 h-4 accent-[var(--teal)]" />
+          </label>
+          <label id="npRowRates" class="flex items-center justify-between p-2.5 rounded-lg border cursor-pointer" style="border-color: var(--border);">
+            <span>Area Rates (New Rate / Nearby)</span><input id="npRates" type="checkbox" checked class="w-4 h-4 accent-[var(--teal)]" />
           </label>
           <label id="npRowSecurity" class="flex items-center justify-between p-2.5 rounded-lg border cursor-pointer" style="border-color: var(--border);">
             <span>Unauthorized Login / Security Alert</span><input id="npSecurity" type="checkbox" checked class="w-4 h-4 accent-[var(--teal)]" />
