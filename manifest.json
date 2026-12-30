@@ -8,7 +8,7 @@
   "theme_color": "#B6891B",
   "icons": [
     {
-      "src": "./recknor-logo.svg",
+      "src": "./reckoner-logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

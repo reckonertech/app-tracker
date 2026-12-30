@@ -7,12 +7,12 @@ importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-  apiKey: 'AIzaSyA0c-uC-qOoQyyCc47qRgUIyLKlXP0Ma94',
-  authDomain: 'recknor-tracker-3411d.firebaseapp.com',
-  projectId: 'recknor-tracker-3411d',
-  storageBucket: 'recknor-tracker-3411d.firebasestorage.app',
-  messagingSenderId: '624930669303',
-  appId: '1:624930669303:web:5e188274bcf03acb6489f2'
+  apiKey: 'AIzaSyAyllLkFC0xdlCgdlX0Wfi0K-qVBTM_zbk',
+  authDomain: 'reckoner-tracker.firebaseapp.com',
+  projectId: 'reckoner-tracker',
+  storageBucket: 'reckoner-tracker.firebasestorage.app',
+  messagingSenderId: '718583768791',
+  appId: '1:718583768791:web:f6870ff403a32398dbb292'
 });
 
 const messaging = firebase.messaging();
