@@ -40,25 +40,47 @@ function draw() {
   L.circle(me, { radius, color: '#B6891B', fillOpacity: 0.08 }).addTo(layer);
   L.circleMarker(me, { radius: 8, color: '#fff', fillColor: '#2563EB', fillOpacity: 1 }).addTo(layer);
 
+  const keyOf = (r: Rate) => `${r.name.toLowerCase()}|${r.type}`;
+  const all = [...server, ...pending()].sort((x, y) => x.date.localeCompare(y.date));
   const latest = new Map<string, Rate>();
-  [...server, ...pending()].sort((a, b) => a.date.localeCompare(b.date))
-    .forEach(r => latest.set(`${r.name.toLowerCase()}|${r.type}`, r));
+  all.forEach(r => latest.set(keyOf(r), r));
+  const type = $('arFilter').value, sort = $('arSort').value;
+  const perSqft = (r: Rate) => r.unit === 'sq m' ? r.rate / 10.7639 : r.rate;
   const near = [...latest.values()]
+    .filter(r => !type || r.type === type)
     .map(r => ({ r, d: Math.round(me.distanceTo([r.lat, r.lng])) }))
-    .filter(x => x.d <= radius).sort((a, b) => a.d - b.d);
+    .filter(x => x.d <= radius)
+    .sort((x, y) => sort === 'low' ? perSqft(x.r) - perSqft(y.r) : sort === 'high' ? perSqft(y.r) - perSqft(x.r) : x.d - y.d);
 
+  // Colours compare the records currently shown, in three equal price bands
+  const values = near.map(x => perSqft(x.r)), min = Math.min(...values), step = (Math.max(...values) - min) / 3;
+  const colour = (r: Rate) => !step ? '#D97706' : perSqft(r) < min + step ? '#15803D' : perSqft(r) <= min + 2 * step ? '#D97706' : '#B91C1C';
   const price = (r: Rate) => `₹${Number(r.rate).toLocaleString('en-IN')}/${esc(r.unit)}`;
-  near.forEach(({ r }) => L.circleMarker([r.lat, r.lng], { radius: 7, color: '#B6891B', fillOpacity: 0.9 })
-    .bindTooltip(`${esc(r.name)}<br><b>${price(r)}</b>`, { permanent: true, direction: 'top' }).addTo(layer));
+  const day = (r: Rate) => esc(r.date.slice(0, 10));
+
+  const history = (key: string) => {
+    $('arHistory').dataset.key = key;
+    const rows = all.filter(r => keyOf(r) === key).reverse();
+    $('arHistory').innerHTML = rows.length ? `<div class="clay-card p-3 text-sm"><b>History: ${esc(rows[0].name)} (${esc(rows[0].type)})</b>${rows.map(r => `<div class="flex justify-between py-1"><span>${day(r)}</span><b>${price(r)}</b></div>`).join('')}</div>` : '';
+  };
+
+  near.forEach(({ r }) => L.circleMarker([r.lat, r.lng], { radius: 8, color: colour(r), fillOpacity: 0.9 })
+    .bindTooltip(`${esc(r.name)}<br><b>${price(r)}</b>`, { permanent: true, direction: 'top' })
+    .on('click', () => history(keyOf(r))).addTo(layer));
+
   $('arList').innerHTML = near.length
-    ? near.map(({ r, d }) => `<div class="clay-card p-3 flex justify-between gap-3 text-sm"><div><b>${esc(r.name)}</b><br>${esc(r.type)} · ${d} m away · ${esc(r.date.slice(0, 10))}</div><b style="color:var(--teal)">${price(r)}</b></div>`).join('')
+    ? `<div class="clay-card overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr>${['Name', 'Type', 'Rate', 'Distance', 'Date'].map(h => `<th class="px-3 py-2">${h}</th>`).join('')}</tr></thead><tbody>${near.map(({ r, d }, i) => `<tr><td class="px-3 py-2"><button type="button" data-i="${i}" class="underline cursor-pointer font-semibold">${esc(r.name)}</button></td><td class="px-3 py-2">${esc(r.type)}</td><td class="px-3 py-2 font-bold whitespace-nowrap" style="color:${colour(r)}">${price(r)}</td><td class="px-3 py-2">${d} m</td><td class="px-3 py-2 whitespace-nowrap">${day(r)}</td></tr>`).join('')}</tbody></table></div>`
     : `<p class="text-sm" style="color:var(--muted)">No records within ${radius} m.</p>`;
+  $('arList').querySelectorAll('button').forEach((btn: any) => btn.addEventListener('click', () => history(keyOf(near[Number(btn.dataset.i)].r))));
+  const open = $('arHistory').dataset.key;
+  if (open) history(open);
 }
 
 export function initAreaRates(callApi: Api) {
   api = callApi;
   $('arRadius').value = localStorage.getItem('reckoner_radius') || '500';
   $('arRadius').addEventListener('change', () => { localStorage.setItem('reckoner_radius', $('arRadius').value); centred = false; if (here && map) map.setView([here.lat, here.lng], $('arRadius').value === '300' ? 17 : 16); draw(); });
+  ['arFilter', 'arSort'].forEach(id => $(id).addEventListener('change', () => { $('arHistory').dataset.key = ''; $('arHistory').innerHTML = ''; draw(); }));
   $('arForm').addEventListener('submit', async (e: Event) => {
     e.preventDefault();
     if (!here) return status('Location not found yet. Please wait.');

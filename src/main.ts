@@ -262,7 +262,12 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       toggleSidebar(false);
       if (tab === 'rates') startAreaRates(); else stopAreaRates();
     }
-    initAreaRates(callApi);
+    // Web app URL of the Apps Script attached to the rates sheet
+    const RATES_URL = 'https://script.google.com/macros/s/AKfycbwisH_jom5xj89ojalHQpRIcpZawr8MU_VHm6CTZkDPghNrdkb5YH0wRazKcfnZTJtW/exec';
+    initAreaRates(async (action: string, payload: any = {}) => {
+      const res = await fetch(RATES_URL, { method: 'POST', body: JSON.stringify({ action, idToken, sessionToken, email: activePerms.email, ...payload }) });
+      return res.json();
+    });
     document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
     async function loadEntries(btn?: any) {
