@@ -322,7 +322,17 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     const RATES_URL = 'https://script.google.com/macros/s/AKfycbwisH_jom5xj89ojalHQpRIcpZawr8MU_VHm6CTZkDPghNrdkb5YH0wRazKcfnZTJtW/exec';
     async function ratesApi(action: string, payload: any = {}) {
       const res = await fetch(RATES_URL, { method: 'POST', body: JSON.stringify({ action, idToken, sessionToken, email: activePerms.email, ...payload }) });
-      return res.json();
+      const data = await res.json();
+      if (action === 'addRate' && data.saved) notifyNewRate(payload.record);
+      return data;
+    }
+    // Tells the main script to send the "New Rate" push. A failure never blocks saving.
+    async function notifyNewRate(r) {
+      try {
+        const a = await ratesApi('listAccess').catch(() => null);
+        const blocked = a && a.ok ? Object.keys(a.access).filter(e => a.access[e] === false) : [];
+        await callApi('notifyRate', { name: r.name, type: r.type, rate: r.rate, unit: r.unit, blocked });
+      } catch (err) { console.warn('Rate notification failed', err); }
     }
     initAreaRates(ratesApi);
     async function checkRatesAccess() {
