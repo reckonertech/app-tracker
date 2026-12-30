@@ -1,6 +1,7 @@
 import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     const CLIENT_ID  = '149666864129-qt3uv9hj6kfmbl3kvpe0dq8k3earcjro.apps.googleusercontent.com';
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby1FEWh_4WZw8LA3kY1sveYipnBwpcwEEbh_PKbV7YskVc1Nu8xu0WTss-GYN3sJiZ4/exec';
+    let names: Record<string, string> = {};
     const FIREBASE_VAPID_KEY = 'BATigbYZrHDdKMjqKvnHQFdrx5exQtUnflQvqvdF-2LB9WfGfLx1nWqJovVgmoDMKJKJ4Vd8BfM1sRX81NA06Eg';
     const FIREBASE_CONFIG = {
       apiKey: 'AIzaSyAyllLkFC0xdlCgdlX0Wfi0K-qVBTM_zbk',
@@ -319,7 +320,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 
     async function loadEntries(btn?: any) {
       if (btn) setBtnLoading(btn, true, 'Loading...');
-      try { const data = await callApi('listEntries'); entries = data.entries || []; renderDashboard(); renderEntries(); }
+      try { const data = await callApi('listEntries'); entries = data.entries || []; names = data.names || {}; document.getElementById('userEmailBadge').textContent = names[activePerms.email] || activePerms.email; renderDashboard(); renderEntries(); }
       catch (err) { showToast('error', 'Load Failed', err.message); }
       finally { if (btn) setBtnLoading(btn, false); }
     }
@@ -377,7 +378,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       const list = getFilteredEntries(); document.getElementById('entriesCount').textContent = `Showing ${list.length} of ${entries.length} entries`;
       const tbody = document.getElementById('entriesBody');
       if (!list.length) { tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-sm" style="color:var(--muted);">No matching entries found.</td></tr>`; return; }
-      tbody.innerHTML = list.map((e,i) => `<tr><td class="px-3 py-2.5 font-semibold">${i+1}</td><td class="px-3 py-2.5 font-mono text-xs font-bold">${e.appNo}</td><td class="px-3 py-2.5 font-medium">${e.cust}</td><td class="px-3 py-2.5">${e.bank}</td><td class="px-3 py-2.5 whitespace-nowrap text-xs">${e.date}</td><td class="px-3 py-2.5">${activePerms.edit?`<select onchange="quickStatus(${e.idx},this.value)" class="at-input px-2 py-1 text-xs font-bold cursor-pointer"><option ${e.status==='Pending'?'selected':''}>Pending</option><option ${e.status==='Active'?'selected':''}>Active</option><option ${e.status==='Updated'?'selected':''}>Updated</option></select>`:statusBadge(e.status)}</td><td class="px-3 py-2.5 text-[11px]" style="color:var(--muted);"><div>By: ${e.addedBy||'—'}</div>${e.updatedBy?`<div>Ed: ${e.updatedBy}</div>`:''}</td><td class="px-3 py-2.5 text-right whitespace-nowrap space-x-2"><button onclick="openViewEntry(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--blue);">View</button><button onclick="openReceipt(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--muted);">Print</button>${activePerms.edit?`<button onclick="openEdit(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--teal);">Edit</button>`:''}${activePerms.del?`<button onclick="deleteOne(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--error);">Delete</button>`:''}</td></tr>`).join('');
+      tbody.innerHTML = list.map((e,i) => `<tr><td class="px-3 py-2.5 font-semibold">${i+1}</td><td class="px-3 py-2.5 font-mono text-xs font-bold">${e.appNo}</td><td class="px-3 py-2.5 font-medium">${e.cust}</td><td class="px-3 py-2.5">${e.bank}</td><td class="px-3 py-2.5 whitespace-nowrap text-xs">${e.date}</td><td class="px-3 py-2.5">${activePerms.edit?`<select onchange="quickStatus(${e.idx},this.value)" class="at-input px-2 py-1 text-xs font-bold cursor-pointer"><option ${e.status==='Pending'?'selected':''}>Pending</option><option ${e.status==='Active'?'selected':''}>Active</option><option ${e.status==='Updated'?'selected':''}>Updated</option></select>`:statusBadge(e.status)}</td><td class="px-3 py-2.5 text-[11px]" style="color:var(--muted);"><div>By: ${who(e.addedBy)||'—'}</div>${e.updatedBy?`<div>Ed: ${who(e.updatedBy)}</div>`:''}</td><td class="px-3 py-2.5 text-right whitespace-nowrap space-x-2"><button onclick="openViewEntry(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--blue);">View</button><button onclick="openReceipt(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--muted);">Print</button>${activePerms.edit?`<button onclick="openEdit(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--teal);">Edit</button>`:''}${activePerms.del?`<button onclick="deleteOne(${e.idx})" class="text-xs font-bold underline cursor-pointer" style="color:var(--error);">Delete</button>`:''}</td></tr>`).join('');
     }
     ['fSearch','fBank','fStatus','fPeriod','fFrom','fTo'].forEach(id => { document.getElementById(id).addEventListener('input', renderEntries); document.getElementById(id).addEventListener('change', renderEntries); });
     document.getElementById('clearFiltersBtn').addEventListener('click', () => { ['fSearch','fBank','fStatus','fFrom','fTo'].forEach(id => document.getElementById(id).value=''); document.getElementById('fPeriod').value='all'; renderEntries(); });
@@ -418,7 +419,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     function openViewEntry(idx) {
       const e = entries[idx];
       document.getElementById('viewEntryTitle').textContent = e.appNo;
-      document.getElementById('viewEntryBody').innerHTML = `<div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Customer Name</span><strong class="text-right">${e.cust}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Property Address</span><strong class="text-right max-w-[60%] break-words">${e.addr||'—'}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Bank Name</span><strong class="text-right">${e.bank}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Date of Request</span><strong>${e.date}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b items-center" style="border-color:var(--border);"><span style="color:var(--muted);">Status</span>${statusBadge(e.status)}</div><div class="p-3 rounded-xl border" style="background-color:var(--input-bg);border-color:var(--border);"><p class="text-[10px] font-bold uppercase tracking-wider mb-1" style="color:var(--teal);">Remarks</p><p class="break-words">${e.remarks||'No remarks added.'}</p></div><div class="p-3 rounded-xl border space-y-1.5" style="background-color:var(--input-bg);border-color:var(--border);"><div class="flex justify-between gap-2"><span style="color:var(--muted);">Added By</span><strong class="truncate">${e.addedBy||'—'}</strong></div><div class="flex justify-between gap-2"><span style="color:var(--muted);">Last Changed By</span><strong class="truncate">${e.updatedBy||'No changes yet'}</strong></div></div>`;
+      document.getElementById('viewEntryBody').innerHTML = `<div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Customer Name</span><strong class="text-right">${e.cust}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Property Address</span><strong class="text-right max-w-[60%] break-words">${e.addr||'—'}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Bank Name</span><strong class="text-right">${e.bank}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Date of Request</span><strong>${e.date}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b items-center" style="border-color:var(--border);"><span style="color:var(--muted);">Status</span>${statusBadge(e.status)}</div><div class="p-3 rounded-xl border" style="background-color:var(--input-bg);border-color:var(--border);"><p class="text-[10px] font-bold uppercase tracking-wider mb-1" style="color:var(--teal);">Remarks</p><p class="break-words">${e.remarks||'No remarks added.'}</p></div><div class="p-3 rounded-xl border space-y-1.5" style="background-color:var(--input-bg);border-color:var(--border);"><div class="flex justify-between gap-2"><span style="color:var(--muted);">Added By</span><strong class="truncate">${who(e.addedBy)||'—'}</strong></div><div class="flex justify-between gap-2"><span style="color:var(--muted);">Last Changed By</span><strong class="truncate">${who(e.updatedBy)||'No changes yet'}</strong></div></div>`;
       document.getElementById('viewEntryPrintBtn').onclick = () => { closeViewEntry(); openReceipt(idx); };
       document.getElementById('viewEntryModal').classList.remove('hidden');
     }
@@ -426,7 +427,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 
     function openReceipt(idx) {
       const e = entries[idx];
-      document.getElementById('receiptBody').innerHTML = `<div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Application No</span><strong class="font-mono">${e.appNo}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Customer Name</span><strong>${e.cust}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Property Address</span><strong class="text-right max-w-[60%]">${e.addr||'—'}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Bank Name</span><strong>${e.bank}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Date of Request</span><strong>${e.date}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Status</span><strong>${e.status}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Remarks</span><strong>${e.remarks||'—'}</strong></div><div class="flex justify-between py-1 text-[11px]" style="color:var(--muted);"><span>Added By</span><span>${e.addedBy||'—'}</span></div>`;
+      document.getElementById('receiptBody').innerHTML = `<div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Application No</span><strong class="font-mono">${e.appNo}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Customer Name</span><strong>${e.cust}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Property Address</span><strong class="text-right max-w-[60%]">${e.addr||'—'}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Bank Name</span><strong>${e.bank}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Date of Request</span><strong>${e.date}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Status</span><strong>${e.status}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Remarks</span><strong>${e.remarks||'—'}</strong></div><div class="flex justify-between py-1 text-[11px]" style="color:var(--muted);"><span>Added By</span><span>${who(e.addedBy)||'—'}</span></div>`;
       document.getElementById('receiptModal').classList.remove('hidden');
     }
     function closeReceipt() { document.getElementById('receiptModal').classList.add('hidden'); }
@@ -480,7 +481,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 
     let rateAccess: Record<string, boolean> | null = null; // null until the rates backend answers
     async function loadUsers() {
-      try { const d = await callApi('listUsers'); users = d.users || []; renderUsers(); } catch (_) { return; }
+      try { const d = await callApi('listUsers'); users = d.users || []; names = d.names || {}; renderUsers(); } catch (_) { return; }
       try { const r = await ratesApi('listAccess'); rateAccess = r.ok ? r.access : null; renderUsers(); } catch (_) {}
     }
     async function toggleRates(idx, allowed) {
@@ -491,7 +492,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
         rateAccess[email] = allowed; showToast('success', 'Updated', `Area Rates ${allowed ? 'allowed' : 'removed'} for ${email}.`);
       } catch (err) { renderUsers(); showToast('error', 'Failed', err.message); }
     }
-    async function loadAudit() { try { const d = await callApi('getAuditLog'); auditLogs = d.logs || []; if (d.retention) document.getElementById('cfgLogRetention').value = d.retention; renderAudit(); } catch (_) {} }
+    async function loadAudit() { try { const d = await callApi('getAuditLog'); auditLogs = d.logs || []; names = d.names || {}; if (d.retention) document.getElementById('cfgLogRetention').value = d.retention; renderAudit(); } catch (_) {} }
     async function loadSecuritySettings() {
       try {
         const d = await callApi('getSecuritySettings');
@@ -507,8 +508,8 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     }
     function renderAudit() {
       const q = (document.getElementById('auditSearch')?.value || '').trim().toLowerCase(), act = document.getElementById('auditAction')?.value || '';
-      const filtered = auditLogs.filter(l => (!q || `${l.email} ${l.details} ${l.time}`.toLowerCase().includes(q)) && (!act || l.action === act));
-      document.getElementById('auditBody').innerHTML = filtered.length ? filtered.map(l => `<tr><td class="px-3 py-2 font-mono text-xs whitespace-nowrap" style="color:var(--muted);">${l.time}</td><td class="px-3 py-2 font-medium">${l.email}</td><td class="px-3 py-2"><span class="px-2 py-0.5 rounded text-[11px] font-bold" style="background-color:var(--teal-bg);color:var(--teal);">${l.action}</span></td><td class="px-3 py-2 text-xs" style="color:var(--muted);">${l.details}</td></tr>`).join('') : `<tr><td colspan="4" class="px-4 py-6 text-center text-xs">No logs.</td></tr>`;
+      const filtered = auditLogs.filter(l => (!q || `${l.email} ${who(l.email)} ${l.details} ${l.time}`.toLowerCase().includes(q)) && (!act || l.action === act));
+      document.getElementById('auditBody').innerHTML = filtered.length ? filtered.map(l => `<tr><td class="px-3 py-2 font-mono text-xs whitespace-nowrap" style="color:var(--muted);">${l.time}</td><td class="px-3 py-2 font-medium">${who(l.email)}</td><td class="px-3 py-2"><span class="px-2 py-0.5 rounded text-[11px] font-bold" style="background-color:var(--teal-bg);color:var(--teal);">${l.action}</span></td><td class="px-3 py-2 text-xs" style="color:var(--muted);">${l.details}</td></tr>`).join('') : `<tr><td colspan="4" class="px-4 py-6 text-center text-xs">No logs.</td></tr>`;
     }
     document.getElementById('auditSearch').addEventListener('input', renderAudit);
     document.getElementById('auditAction').addEventListener('change', renderAudit);
@@ -553,12 +554,26 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       finally { setBtnLoading(btn, false); }
     });
 
+    function who(email) { return safeText(names[String(email || '').toLowerCase()] || email); }
+    document.addEventListener('click', async (ev) => {
+      const email = (ev.target as HTMLElement).dataset?.name;
+      if (!email) return;
+      const name = prompt(`Name for ${email}`, names[email] || '');
+      if (name === null) return;
+      try {
+        names = (await callApi('saveName', { email, name })).names || {};
+        renderUsers(); renderEntries();
+        if (email === activePerms.email) document.getElementById('userEmailBadge').textContent = names[email] || email;
+        showToast('success', 'Saved', 'Name updated.');
+      } catch (err) { showToast('error', 'Failed', err.message); }
+    });
+
     function renderUsers() {
       const q = (document.getElementById('userSearch')?.value || '').trim().toLowerCase(), rf = document.getElementById('userRoleFilter')?.value || '';
-      const filtered = users.map((u, idx) => ({ ...u, idx })).filter(u => (!q || u.email.toLowerCase().includes(q)) && (!rf || u.role === rf));
+      const filtered = users.map((u, idx) => ({ ...u, idx })).filter(u => (!q || `${u.email} ${names[u.email] || ''}`.toLowerCase().includes(q)) && (!rf || u.role === rf));
       document.getElementById('usersBody').innerHTML = filtered.length ? filtered.map(u => `
         <tr>
-          <td class="px-3 py-2.5 font-medium">${u.email}</td>
+          <td class="px-3 py-2.5 font-medium">${who(u.email)}<div class="text-[11px]" style="color:var(--muted);">${names[u.email] ? u.email : ''} <button type="button" class="underline cursor-pointer" data-name="${safeText(u.email)}">Edit name</button></div></td>
           <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background-color: var(--teal-bg); color: var(--teal);">${u.role}</span></td>
           ${['view','add','edit','del','exp','imp','notify'].map(k => `<td class="px-2 py-2.5 text-center"><input type="checkbox" ${u[k]?'checked':''} ${u.locked?'disabled':''} onchange="togglePerm(${u.idx}, '${k}', this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>`).join('')}
           <td class="px-2 py-2.5 text-center"><input type="checkbox" aria-label="Area Rates access" ${u.locked || (rateAccess && rateAccess[u.email.toLowerCase()] !== false) ? 'checked' : ''} ${u.locked || !rateAccess ? 'disabled' : ''} onchange="toggleRates(${u.idx}, this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>
