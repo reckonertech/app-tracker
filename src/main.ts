@@ -555,17 +555,34 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     });
 
     function who(email) { return safeText(names[String(email || '').toLowerCase()] || email); }
-    document.addEventListener('click', async (ev) => {
+    let nameTarget = '';
+    const nameModal = () => document.getElementById('nameModal');
+    const nameInput = () => document.getElementById('nameInput') as HTMLInputElement;
+    function closeNameModal() { nameModal().classList.add('hidden'); nameTarget = ''; }
+    document.addEventListener('click', (ev) => {
       const email = (ev.target as HTMLElement).dataset?.name;
       if (!email) return;
-      const name = prompt(`Name for ${email}`, names[email] || '');
-      if (name === null) return;
+      nameTarget = email;
+      document.getElementById('nameEmail').textContent = email;
+      nameInput().value = names[email] || '';
+      nameModal().classList.remove('hidden');
+      nameInput().focus();
+    });
+    document.getElementById('nameCancelBtn').addEventListener('click', closeNameModal);
+    nameModal().addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeNameModal(); });
+    document.getElementById('nameForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const email = nameTarget, btn = document.getElementById('nameSaveBtn') as HTMLButtonElement;
+      if (!email || btn.disabled) return;
+      setBtnLoading(btn, true, 'Saving...');
       try {
-        names = (await callApi('saveName', { email, name })).names || {};
+        names = (await callApi('saveName', { email, name: nameInput().value })).names || {};
         renderUsers(); renderEntries();
         if (email === activePerms.email) document.getElementById('userEmailBadge').textContent = names[email] || email;
+        closeNameModal();
         showToast('success', 'Saved', 'Name updated.');
       } catch (err) { showToast('error', 'Failed', err.message); }
+      finally { setBtnLoading(btn, false); }
     });
 
     function renderUsers() {
