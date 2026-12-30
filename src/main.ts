@@ -33,9 +33,9 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       const next = notificationsList.filter(n => !n.createdAt || n.createdAt >= cutoff);
       if (next.length !== notificationsList.length) { notificationsList = next; saveNotifs(); }
     }
-    function pushNotification(type, title, body) {
+    function pushNotification(type, title, body, at = Date.now()) {
       pruneOldNotifs();
-      notificationsList.unshift({ id: Date.now(), type, title, body, createdAt: Date.now(), time: new Date().toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }), read: false });
+      notificationsList.unshift({ id: at, type, title, body, createdAt: at, time: new Date(at).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }), read: false });
       saveNotifs();
       updateNotifBadge();
     }
@@ -46,6 +46,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       if (badge) { badge.textContent = unread > 9 ? '9+' : String(unread); badge.classList.toggle('hidden', unread === 0); }
       if (countEl) countEl.textContent = `${unread} new`;
     }
+    function safeText(v) { return String(v || '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); }
     function renderNotifInbox() {
       pruneOldNotifs();
       const box = document.getElementById('notifInboxList'); if (!box) return;
@@ -56,15 +57,30 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
         return `<div onclick="markNotifRead(${idx})" class="p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer" style="border-color:${n.read?'var(--border)':st.color}; background-color:${n.read?'transparent':'var(--input-bg)'};">
           <span class="w-6 h-6 rounded-lg flex items-center justify-center font-bold text-xs shrink-0" style="background-color:${st.bg}; color:${st.color};">${st.icon}</span>
           <div class="flex-1 min-w-0">
-            <div class="flex items-center justify-between gap-2"><p class="font-bold truncate">${n.title}</p>${n.read?'':`<span class="w-2 h-2 rounded-full shrink-0" style="background-color:var(--error);"></span>`}</div>
-            <p class="mt-0.5 break-words" style="color:var(--muted);">${n.body}</p>
+            <div class="flex items-center justify-between gap-2"><p class="font-bold truncate">${safeText(n.title)}</p>${n.read?'':`<span class="w-2 h-2 rounded-full shrink-0" style="background-color:var(--error);"></span>`}</div>
+            <p class="mt-0.5 break-words" style="color:var(--muted);">${safeText(n.body)}</p>
             <p class="text-[10px] mt-1 opacity-75" style="color:var(--muted);">${n.time}</p>
           </div>
         </div>`;
       }).join('');
       updateNotifBadge();
     }
-    function openNotifInbox() { renderNotifInbox(); document.getElementById('notifInboxModal').classList.remove('hidden'); }
+    // Moves alerts saved by the service worker into the bell list
+    async function pullNotifs() {
+      if (!('caches' in window)) return;
+      const box = await caches.open('reckoner-inbox');
+      for (const key of await box.keys()) {
+        const res = await box.match(key);
+        if (!res) continue;
+        const n = await res.json();
+        if (await box.delete(key)) pushNotification('info', n.title, n.body, n.at);
+      }
+      renderNotifInbox();
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullNotifs(); });
+    setTimeout(pullNotifs, 0);
+
+    function openNotifInbox() { pullNotifs(); renderNotifInbox(); document.getElementById('notifInboxModal').classList.remove('hidden'); }
     function closeNotifInbox() { document.getElementById('notifInboxModal').classList.add('hidden'); }
     function markNotifRead(idx) { if (notificationsList[idx]) { notificationsList[idx].read = true; saveNotifs(); renderNotifInbox(); } }
     function markAllNotifsRead() { notificationsList = []; saveNotifs(); renderNotifInbox(); showToast('success', 'Notifications Cleared', 'All notifications have been cleared.'); }

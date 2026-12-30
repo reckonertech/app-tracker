@@ -19,6 +19,19 @@ const messaging = firebase.messaging();
 
 // Firebase shows background notifications itself; showing them here again made duplicates.
 
+// Keep background alerts so the app can list them under the bell
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (wins.some(w => w.visibilityState === 'visible')) return; // the open app adds it itself
+    let n;
+    try { n = event.data.json().notification; } catch (_) { return; }
+    if (!n) return;
+    const box = await caches.open('reckoner-inbox');
+    await box.put('./inbox/' + Date.now(), new Response(JSON.stringify({ title: n.title, body: n.body, at: Date.now() })));
+  })());
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(clients.openWindow('./'));
