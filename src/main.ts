@@ -748,6 +748,14 @@ function openSatelliteMap() {
 // Used by onclick="..." handlers in HTML
 Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
 
+// Signs this device out soon after the account is taken over on another one
+async function checkSession() {
+  if (!sessionToken || document.getElementById('appView').classList.contains('hidden')) return;
+  try { setForceLock((await callApi('ping')).forceLock); } catch (_) {} // callApi handles SESSION_REPLACED
+}
+setInterval(checkSession, 30000);
+document.addEventListener('visibilitychange', checkSession);
+
 resumeSession();
 
 export {};
