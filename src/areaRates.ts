@@ -1,5 +1,6 @@
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { initExtras, loadPhotoIds, uploadPhoto, addActions, averageText, addExportButtons } from './rateExtras';
 
 interface Rate { id: string; name: string; category?: string; type: string; rate: number; unit: string; lat: number; lng: number; date: string; }
 type Api = (action: string, payload?: any) => Promise<any>;
@@ -69,6 +70,7 @@ async function sync() {
     if (!Array.isArray(res.rates)) throw new Error('no rates');
     server = res.rates;
     alertNearby();
+    await loadPhotoIds();
     $('arSync').textContent = 'Synced with Google Sheet';
   } catch {
     $('arSync').textContent = `Could not connect to the Sheet. ${pending().length} record(s) are saved only on this phone (clearing browser data will delete them).`;
@@ -194,6 +196,7 @@ function draw() {
     $('arHistory').dataset.key = key;
     const rows = all.filter(r => keyOf(r) === key).reverse();
     $('arHistory').innerHTML = rows.length ? `<div class="clay-card p-3 text-sm"><b>History: ${esc(rows[0].name)} (${esc(typeOf(rows[0]))})</b>${rows.map(r => `<div class="flex justify-between py-1"><span>${day(r)}</span><b>${price(r)}</b></div>`).join('')}</div>` : '';
+    addActions($('arHistory'), rows);
   };
 
   near.forEach(({ r }) => L.marker([r.lat, r.lng], { icon: L.divIcon({ className: '', html: icon3d(categoryOf(r)), iconSize: [44, 50], iconAnchor: [22, 45] }), title: `${r.name} (${categoryOf(r) || r.type})` })
@@ -205,13 +208,16 @@ function draw() {
   $('arCount').textContent = !nameQuery && !centre ? 'Waiting for your location to count nearby properties.'
     : near.length ? `${near.length} ${near.length === 1 ? 'property' : 'properties'} found ${where} (${counts})`
     : `No properties found ${where}${category || type ? ' for the selected filter' : ''}.`;
-  $('arTotal').textContent = `Total saved properties: ${latest.size}`;
+  const average = averageText(near.map(n => ({ category: categoryOf(n.r), rate: perSqft(n.r) })), Object.keys(CATEGORIES));
+  $('arTotal').textContent = `${average ? `Average per sq ft (${where}): ${average}. ` : ''}Total saved properties: ${latest.size}`;
 
   $('arList').innerHTML = near.length
     ? `<div class="clay-card overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr>${['Property Name', 'Property Category', 'Property Type', 'Rate', 'Distance', 'Coordinates', 'Date', ...(canEdit() ? ['Update'] : [])].map(h => `<th class="px-3 py-2">${h}</th>`).join('')}</tr></thead><tbody>${near.map(({ r, d }, i) => `<tr><td class="px-3 py-2"><button type="button" data-i="${i}" class="underline cursor-pointer font-semibold">${esc(r.name)}</button></td><td class="px-3 py-2">${esc(categoryOf(r))}</td><td class="px-3 py-2">${esc(typeOf(r))}</td><td class="px-3 py-2 font-bold whitespace-nowrap" style="color:${colourOf(categoryOf(r))}">${price(r)}</td><td class="px-3 py-2 whitespace-nowrap">${d === null ? '-' : `${d} m`}</td><td class="px-3 py-2 whitespace-nowrap">${coordText(r)}</td><td class="px-3 py-2 whitespace-nowrap">${day(r)}</td>${canEdit() ? `<td class="px-3 py-2"><button type="button" data-edit="${i}" class="px-3 py-1 rounded-lg border text-xs font-semibold cursor-pointer" style="border-color:var(--teal);color:var(--teal)">Update</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
     : `<p class="text-sm" style="color:var(--muted)">${nameQuery ? 'No property matches that name.' : centre ? `No records within ${radius} m.` : 'Waiting for your location. You can search in the meantime.'}</p>`;
   $('arList').querySelectorAll('button[data-edit]').forEach((btn: any) => btn.addEventListener('click', () => openEdit(near[Number(btn.dataset.edit)].r)));
   $('arList').querySelectorAll('button[data-i]').forEach((btn: any) => btn.addEventListener('click', () => { const { r } = near[Number(btn.dataset.i)]; map!.setView([r.lat, r.lng], 17); history(keyOf(r)); }));
+  addExportButtons($('arList'), ['Property Name', 'Property Category', 'Property Type', 'Rate', 'Unit', 'Latitude', 'Longitude', 'Date'],
+    near.map(({ r }) => [r.name, categoryOf(r), typeOf(r), r.rate, r.unit, r.lat, r.lng, day(r)]));
   const open = $('arHistory').dataset.key;
   if (open) history(open);
 }
@@ -226,6 +232,7 @@ function fillTypes(categoryId: string, typeId: string, allLabel?: string) {
 export function initAreaRates(callApi: Api, mayEdit: () => boolean) {
   api = callApi;
   canEdit = mayEdit;
+  initExtras(callApi);
   $('areCategory').replaceChildren(...Object.keys(CATEGORIES).map(c => new Option(c)));
   $('areCategory').addEventListener('change', () => fillTypes('areCategory', 'areType'));
   $('arUpdate').addEventListener('click', () => openEdit());
@@ -296,6 +303,7 @@ export function initAreaRates(callApi: Api, mayEdit: () => boolean) {
     if (!point) return status('Enter coordinates as latitude, longitude. Example: 19.997500, 73.789800');
     const record: Rate = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: $('arName').value.trim(), category: $('arCategory').value, type: $('arType').value, rate: Number($('arRate').value), unit: $('arUnit').value, lat: point.lat, lng: point.lng, date: new Date().toISOString() };
     if (!record.name || !(record.rate > 0)) return status('Enter a name and a valid rate.');
+    const photo: File | undefined = $('arPhoto').files[0];
     setPending([...pending(), record]);
     $('arForm').reset();
     fillTypes('arCategory', 'arType');
@@ -304,6 +312,8 @@ export function initAreaRates(callApi: Api, mayEdit: () => boolean) {
     map?.setView([point.lat, point.lng], zoom());
     status(`Saved at ${coordText(point)}`);
     await sync();
+    const note = await uploadPhoto(record.id, photo);
+    if (note) { status(note); draw(); }
   });
 }
 

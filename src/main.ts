@@ -1,4 +1,5 @@
 import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
+import { ratesNear } from './rateExtras';
     const CLIENT_ID  = '149666864129-qt3uv9hj6kfmbl3kvpe0dq8k3earcjro.apps.googleusercontent.com';
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby1FEWh_4WZw8LA3kY1sveYipnBwpcwEEbh_PKbV7YskVc1Nu8xu0WTss-GYN3sJiZ4/exec';
     let names: Record<string, string> = {};
@@ -511,6 +512,12 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       const e = entries[idx];
       document.getElementById('viewEntryTitle').textContent = e.appNo;
       document.getElementById('viewEntryBody').innerHTML = `<div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Customer Name</span><strong class="text-right">${e.cust}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Property Address</span><strong class="text-right max-w-[60%] break-words">${e.addr||'—'}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Bank Name</span><strong class="text-right">${e.bank}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b" style="border-color:var(--border);"><span style="color:var(--muted);">Date of Request</span><strong>${e.date}</strong></div><div class="flex justify-between gap-3 py-1.5 border-b items-center" style="border-color:var(--border);"><span style="color:var(--muted);">Status</span>${statusBadge(e.status)}</div><div class="p-3 rounded-xl border" style="background-color:var(--input-bg);border-color:var(--border);"><p class="text-[10px] font-bold uppercase tracking-wider mb-1" style="color:var(--teal);">Remarks</p><p class="break-words">${e.remarks||'No remarks added.'}</p></div><div class="p-3 rounded-xl border space-y-1.5" style="background-color:var(--input-bg);border-color:var(--border);"><div class="flex justify-between gap-2"><span style="color:var(--muted);">Added By</span><strong class="truncate">${who(e.addedBy)||'—'}</strong></div><div class="flex justify-between gap-2"><span style="color:var(--muted);">Last Changed By</span><strong class="truncate">${who(e.updatedBy)||'No changes yet'}</strong></div></div>`;
+      document.getElementById('viewEntryRatesBtn')?.remove();
+      if (!document.querySelector('.nav-item[data-tab="rates"]').classList.contains('hidden')) {
+        const rates = Object.assign(document.createElement('button'), { id: 'viewEntryRatesBtn', type: 'button', textContent: 'Nearby Rates', className: 'flex-1 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer' });
+        rates.onclick = () => { closeViewEntry(); switchTab('rates'); ratesNear(e.addr); };
+        document.getElementById('viewEntryPrintBtn').before(rates);
+      }
       document.getElementById('viewEntryPrintBtn').onclick = () => { closeViewEntry(); openReceipt(idx); };
       document.getElementById('viewEntryModal').classList.remove('hidden');
     }
