@@ -153,10 +153,8 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 
     function toggleTheme() {
       const dark = document.documentElement.classList.toggle('dark');
-      document.getElementById('themeBtn').textContent = dark ? 'Light Mode' : 'Dark Mode';
       document.getElementById('appThemeBtn').textContent = dark ? '☀️' : '🌙';
     }
-    document.getElementById('themeBtn').addEventListener('click', toggleTheme);
     document.getElementById('appThemeBtn').addEventListener('click', toggleTheme);
 
     function toggleSidebar(open) {
