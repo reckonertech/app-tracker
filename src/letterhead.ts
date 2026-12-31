@@ -10,7 +10,7 @@ export function printDoc(title: string, head: string[], rows: Rows) {
   const win = window.open('', '_blank');
   if (!win) return alert('Allow pop-ups to save the PDF.');
   const tr = (r: (string | number)[], tag: string) => `<tr>${r.map(v => `<${tag}${/^\d{4}-\d\d-\d\d$/.test(String(v)) ? ' style="white-space:nowrap"' : ''}>${esc(v)}</${tag}>`).join('')}</tr>`;
-  win.document.write(`<title>${esc(title)}</title><style>@page{margin:0}body{font:12px sans-serif;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:100%;border-collapse:collapse}.page>thead>tr>td{height:12mm}.page>tfoot>tr>td{height:18mm}.page>tbody>tr>td{padding:0 12mm}footer{position:fixed;left:12mm;right:12mm;bottom:8mm;border-top:1px solid #999;padding-top:4px;text-align:center;font-size:10px;font-weight:bold}header{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border-bottom:2px solid #000;padding-bottom:10px}header img{width:70px;height:70px;object-fit:contain}h1{font-size:16px;margin:0 0 4px}p{margin:0}h2{font-size:14px;text-align:center}.data{border-collapse:collapse;width:100%}.data thead{display:table-header-group}.data tr{break-inside:avoid}.data td,.data th{border:1px solid #999;padding:5px;text-align:left}</style>
+  win.document.write(`<title>${esc(title)}</title><style>@page{margin:0}body{font:12px sans-serif;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:100%;border-collapse:collapse}.page>thead>tr>td{height:12mm}.page>tfoot>tr>td{height:18mm}.page>tbody>tr>td{padding:0 12mm}footer{position:fixed;left:12mm;right:12mm;bottom:8mm;border-top:1px solid #999;padding-top:4px;text-align:center;font-size:10px;font-weight:bold}header{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;gap:8px;text-align:center;border-bottom:2px solid #000;padding-bottom:10px}header img{width:70px;height:70px;object-fit:contain}h1{font-size:16px;margin:0 0 4px}p{margin:0}h2{font-size:14px;text-align:center}.data{border-collapse:collapse;width:100%}.data thead{display:table-header-group}.data tr{break-inside:avoid}.data td,.data th{border:1px solid #999;padding:5px;text-align:left}</style>
     <footer>${COMPANY}</footer>
     <table class="page"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
     <header><img src="${LOGO}" alt="Logo"><div><h1>${COMPANY}</h1><p>${ADDRESS}</p></div></header>
@@ -28,23 +28,19 @@ export async function excelFile(filename: string, title: string, head: string[],
   const book = new ExcelJS.Workbook(), sheet = book.addWorksheet(title.slice(0, 31));
   sheet.columns = head.map((h, i) => ({ width: Math.min(45, Math.max(14, h.length + 4, ...rows.map(r => String(r[i] ?? '').length + 2))) }));
   const last = Math.max(head.length, 6);
-  sheet.getRow(1).height = 58;
-  sheet.mergeCells(1, 1, 1, last);
+  // logo sits in column A of rows 1-2, the name and address are centred beside it
   [COMPANY, ADDRESS, title].forEach((text, i) => {
-    sheet.mergeCells(i + 2, 1, i + 2, last);
-    const cell = sheet.getCell(i + 2, 1);
+    const row = i + 1, from = i < 2 ? 2 : 1;
+    sheet.mergeCells(row, from, row, last);
+    const cell = sheet.getCell(row, from);
     cell.value = text;
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     cell.font = { bold: i !== 1, size: i === 0 ? 14 : 11 };
-    sheet.getRow(i + 2).height = 22;
+    sheet.getRow(row).height = [36, 24, 22][i];
   });
   try {
     const bytes = await (await fetch(LOGO)).arrayBuffer();
-    // centre the 72px logo. Positions are in EMU (9525 per px), a column is about width * 7 + 5 px
-    const widths = Array.from({ length: last }, (_, i) => Math.round((sheet.getColumn(i + 1).width || 9) * 7 + 5));
-    let x = (widths.reduce((a, b) => a + b, 0) - 72) / 2, col = 0;
-    while (col < last - 1 && x >= widths[col]) x -= widths[col++];
-    const tl = { nativeCol: col, nativeColOff: Math.round(x * 9525), nativeRow: 0, nativeRowOff: 19050 };
+    const tl = { nativeCol: 0, nativeColOff: 76200, nativeRow: 0, nativeRowOff: 38100 };
     sheet.addImage(book.addImage({ buffer: bytes as any, extension: 'png' }), { tl: tl as any, ext: { width: 72, height: 72 } });
   } catch {} // the report is still useful without the logo
   sheet.addRow([]);
