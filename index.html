@@ -54,9 +54,6 @@
       --blue-edge: #1E3A8A;
       --error: #A32626;
       --error-bg: #FEE2E2;
-      --folder: #D4AF37;
-      --folder-dark: #9E7B16;
-      --folder-flap: #E8C75A;
       --paper: #FFFFFF;
     }
     html.dark {
@@ -80,9 +77,6 @@
       --blue-edge: #1E3A8A;
       --error: #FCA5A5;
       --error-bg: #3F1014;
-      --folder: #D4AF37;
-      --folder-dark: #8C6D14;
-      --folder-flap: #E8C75A;
       --paper: #1B2531;
     }
     body {
@@ -143,37 +137,24 @@
       50% { transform: rotateX(80deg); }
       100% { transform: rotateX(0deg); }
     }
-    .folder-stage { perspective: 700px; }
-    .folder-3d {
-      position: relative; width: 124px; height: 90px; margin: 0 auto;
-      transform-style: preserve-3d; animation: folderFloat 2.4s ease-in-out 2;
+    /* Login logo: draws once in 1.6s; sign-in stays usable the whole time */
+    .logo-anim {
+      display: block; width: 116px; height: 116px; margin: 0 auto; border-radius: 24px;
+      border: 1px solid var(--border); box-shadow: 0 12px 22px -10px rgba(0,0,0,0.25);
+      transition: transform 0.28s ease, opacity 0.28s ease;
     }
-    @keyframes folderFloat {
-      0%, 100% { transform: translateY(0) rotateX(6deg); }
-      50% { transform: translateY(-7px) rotateX(10deg); }
+    .logo-draw { stroke-dasharray: 1 2; stroke-dashoffset: 1; animation: logoDraw var(--t) cubic-bezier(.45,0,.25,1) var(--d) forwards; }
+    @keyframes logoDraw { to { stroke-dashoffset: 0; } }
+    .logo-shine { transform: translateX(-300px) skewX(-20deg); animation: logoShine 0.45s ease-in-out 1.15s forwards; }
+    @keyframes logoShine { to { transform: translateX(1700px) skewX(-20deg); } }
+    .logo-stage.is-open .logo-anim { transform: scale(1.12); opacity: 0; }
+    @media (prefers-reduced-motion: reduce) {
+      .logo-draw { animation: none; stroke-dashoffset: 0; }
+      .logo-shine { display: none; }
     }
-    .folder-back {
-      position: absolute; inset: 0; background: var(--folder-dark);
-      border-radius: 10px 14px 12px 12px; box-shadow: 0 12px 22px -8px rgba(0,0,0,0.25);
-    }
-    .folder-tab {
-      position: absolute; top: -11px; left: 0; width: 48px; height: 15px;
-      background: var(--folder-dark); border-radius: 8px 8px 0 0;
-    }
-    .folder-paper {
-      position: absolute; left: 10px; right: 10px; top: 8px; height: 70px;
-      background: var(--paper); border-radius: 6px; padding: 8px;
-      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .folder-front {
-      position: absolute; left: 0; right: 0; bottom: 0; height: 70px;
-      background: linear-gradient(180deg, var(--folder-flap) 0%, var(--folder) 100%);
-      border-radius: 8px 8px 12px 12px; border-top: 2px solid rgba(255,255,255,0.35);
-      transform-origin: bottom center; transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .folder-stage.is-open .folder-front { transform: rotateX(-38deg); }
-    .folder-stage.is-open .folder-paper { transform: translateY(-20px) rotate(-2deg); }
+
+    #splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #FAF8F4; transition: opacity 0.25s ease; }
+    html.dark #splash { background: #131B24; }
 
     .stamp-overlay {
       pointer-events: none; position: fixed; inset: 0;
@@ -232,23 +213,24 @@
       <div class="h-2 w-full" style="background: linear-gradient(90deg, var(--teal), #D9A05B);"></div>
 
       <div class="p-6 sm:p-8 text-center space-y-6">
-        <div id="folderStage" class="folder-stage pt-2">
-          <div class="folder-3d">
-            <div class="folder-tab"></div>
-            <div class="folder-back"></div>
-            <div class="folder-paper">
-              <div class="h-2 w-14 rounded mb-1.5" style="background-color: var(--teal); opacity: 0.7;"></div>
-              <div class="h-1.5 w-20 rounded mb-1" style="background-color: var(--border);"></div>
-              <div class="h-1.5 w-16 rounded" style="background-color: var(--border);"></div>
-            </div>
-            <div class="folder-front">
-              <span class="text-[10px] font-bold tracking-widest uppercase text-white">Reckoner</span>
-            </div>
-          </div>
+        <div id="logoStage" class="logo-stage pt-2">
+          <svg class="logo-anim" viewBox="-74 -12 1340 1340" role="img" aria-label="Reckoner Logo">
+            <defs>
+              <mask id="logoMaskL" maskUnits="userSpaceOnUse" x="-74" y="-12" width="1340" height="1340"><path class="logo-draw" style="--t:0.45s;--d:0s" d="M80 70 L620 1160" pathLength="1" fill="none" stroke="#fff" stroke-width="190" /></mask>
+              <mask id="logoMaskR" maskUnits="userSpaceOnUse" x="-74" y="-12" width="1340" height="1340"><path class="logo-draw" style="--t:0.4s;--d:0.3s" d="M697 910 L1115 70" pathLength="1" fill="none" stroke="#fff" stroke-width="170" /></mask>
+              <mask id="logoMaskP" maskUnits="userSpaceOnUse" x="-74" y="-12" width="1340" height="1340"><path class="logo-draw" style="--t:0.6s;--d:0.55s" d="M250 156 H700 C782 156 840 220 840 299 C840 388 777 452 690 452 H480 L742 1006" pathLength="1" fill="none" stroke="#fff" stroke-width="190" /></mask>
+              <clipPath id="logoClip"><path d="M58 115H146L638 1111L589 1204L550 1115ZM1048 115H1134L694 996L697 813Z" /><path d="M276 114H701C801 114 881 195 881 299C881 407 794 492 687 492H536L685 802L686 1001L411 413H686C748 413 798 362 798 299C798 243 754 198 698 198H314Z" /></clipPath>
+              <linearGradient id="logoGlint"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" stop-opacity=".8" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+            </defs>
+            <rect x="-74" y="-12" width="1340" height="1340" fill="#fff" />
+            <path mask="url(#logoMaskL)" fill="#F20000" d="M58 115H146L638 1111L589 1204L550 1115Z" />
+            <path mask="url(#logoMaskR)" fill="#F20000" d="M1048 115H1134L694 996L697 813Z" />
+            <path mask="url(#logoMaskP)" fill="#000" d="M276 114H701C801 114 881 195 881 299C881 407 794 492 687 492H536L685 802L686 1001L411 413H686C748 413 798 362 798 299C798 243 754 198 698 198H314Z" />
+            <g clip-path="url(#logoClip)"><rect class="logo-shine" x="0" y="0" width="220" height="1340" fill="url(#logoGlint)" /></g>
+          </svg>
         </div>
 
         <div class="space-y-1.5">
-          <img src="./reckoner-logo.svg" alt="Reckoner Logo" class="w-12 h-12 mx-auto rounded-xl shadow-sm border" style="border-color: var(--border);" />
           <span class="inline-block text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full" style="background-color: var(--teal-bg); color: var(--teal);">
             Reckoner Technical Services Private Limited
           </span>
@@ -1012,5 +994,31 @@
   </div>
 
   <script type="module" src="/src/main.ts"></script>
+  <!-- Opening animation for the installed Android / iPhone app. Tap to skip. -->
+  <script>
+    (function () {
+      if (!(window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)) return;
+      var splash = document.createElement('div');
+      splash.id = 'splash';
+      // Copy of the login logo, with its own ids
+      splash.innerHTML = document.querySelector('#logoStage svg').outerHTML.replace(/(id="|url\(#)logo/g, '$1splashLogo');
+      document.body.appendChild(splash);
+      var start = Date.now(), timer;
+      function hide() {
+        clearInterval(timer);
+        splash.style.opacity = '0';
+        splash.style.pointerEvents = 'none';
+        setTimeout(function () { splash.remove(); }, 260);
+      }
+      splash.onclick = hide;
+      timer = setInterval(function () {
+        var waited = Date.now() - start, saved = null;
+        try { saved = localStorage.getItem('reckoner_keep'); } catch (e) {}
+        var opened = !document.getElementById('appView').classList.contains('hidden');
+        // Signed-in users go straight to the app, without the login screen flashing (4s limit)
+        if (waited >= 1700 && (!saved || opened || waited >= 4000)) hide();
+      }, 100);
+    })();
+  </script>
 </body>
 </html>

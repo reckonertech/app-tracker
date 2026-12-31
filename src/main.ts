@@ -240,7 +240,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     const KEEP_KEY = 'reckoner_keep';
     function isInstalledApp() { return window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true; }
     function showApp() {
-      document.getElementById('folderStage').classList.add('is-open');
+      document.getElementById('logoStage').classList.add('is-open');
       setTimeout(() => { document.getElementById('loginView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden'); setupRoleUI(); startIdleWatcher(); }, 280);
     }
     async function resumeSession() {
@@ -352,7 +352,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       appEl.style.transition = 'opacity 0.28s ease, transform 0.28s ease'; appEl.style.opacity = '0'; appEl.style.transform = 'scale(0.98)';
       setTimeout(() => {
         appEl.classList.add('hidden'); appEl.style.opacity = ''; appEl.style.transform = '';
-        document.getElementById('folderStage').classList.remove('is-open'); loginEl.classList.remove('hidden');
+        document.getElementById('logoStage').classList.remove('is-open'); loginEl.classList.remove('hidden');
         idToken = ''; activePerms = {}; entries = [];
         showToast('info', 'Signed Out', 'You have been signed out safely.');
       }, 280);
