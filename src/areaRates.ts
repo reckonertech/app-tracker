@@ -54,6 +54,8 @@ const zoom = () => $('arRadius').value === '300' ? 17 : 16;
 const pending = (): Rate[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const setPending = (r: Rate[]) => localStorage.setItem(KEY, JSON.stringify(r));
 const status = (text: string) => { $('arStatus').textContent = text; };
+let locationError = '';
+const distance = (m: number) => m >= 1000 ? `${Math.round(m / 1000)} km` : `${Math.round(m)} m`;
 
 async function sync() {
   try {
@@ -188,8 +190,11 @@ export function initAreaRates(callApi: Api) {
   });
   $('arClear').addEventListener('click', () => { $('arSearch').value = ''; searched = null; nameQuery = ''; clearHistory(); draw(); if (here) map?.setView([here.lat, here.lng], zoom()); });
   $('arMine').addEventListener('click', () => {
-    if (!here) return status('Location not found yet. Please wait.');
-    if (here.acc > 100) return status(`Weak GPS (±${Math.round(here.acc)} m). Move to an open area or enter coordinates.`);
+    // Show the result beside the button, where the user is looking
+    const say = (text: string, bad = true) => { $('arMineMsg').textContent = text; $('arMineMsg').style.color = bad ? 'var(--error)' : 'var(--teal)'; };
+    if (!here) return say(locationError || 'Still finding your location. Wait a few seconds and tap again.');
+    if (here.acc > 100) return say(`Your location is not accurate enough (off by up to ${distance(here.acc)}). Turn on GPS / Wi-Fi and allow precise location, or tap the property on the map.`);
+    say('Location added. Check the coordinates above.', false);
     picked = { lat: here.lat, lng: here.lng };
     $('arCoords').value = coordText(picked);
     draw();
@@ -233,11 +238,16 @@ export function startAreaRates() {
   status('Finding your location...');
   watch = navigator.geolocation.watchPosition(p => {
     here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+    locationError = '';
     status(`Location found (±${Math.round(here.acc)} m)`);
     if (!centred && !searched && !nameQuery && !picked) { map!.setView([here.lat, here.lng], 16); centred = true; }
     draw();
     alertNearby();
-  }, err => status(err.code === 1 ? 'Please allow location permission.' : 'Unable to get location.'), { enableHighAccuracy: true, maximumAge: 5000 });
+  }, err => {
+    locationError = err.code === 1 ? 'Location is blocked. Allow Location for this site in your browser or phone settings, then reload.'
+      : 'Could not get your location. Turn on Location (GPS) and internet, then try again.';
+    status(locationError);
+  }, { enableHighAccuracy: true, maximumAge: 5000 });
 }
 
 export function stopAreaRates() {
