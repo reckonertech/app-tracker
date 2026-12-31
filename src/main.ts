@@ -252,7 +252,11 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       sessionToken = saved.sessionToken; activePerms = { email: saved.email };
       try {
         const data = await callApi('resume');
-        activePerms = data.user; idleMinutes = data.idleMinutes || 30;
+        activePerms = data.user; idleMinutes = data.idleMinutes || 30; forceLock = Boolean(data.forceLock);
+        let last = 0;
+        try { last = Number(localStorage.getItem(ACTIVE_KEY)) || 0; } catch (_) {}
+        // With Auto-Lock on, time spent with the app closed counts as idle
+        if (lockOn() && Date.now() - last > idleMinutes * 60000) { endSession(); doLogout(); return; }
         showApp();
       } catch (err) {
         // Keep the saved sign-in if the phone was only offline
@@ -265,7 +269,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       errBox.classList.add('hidden'); loader.classList.remove('hidden');
       try {
         const data = await callApi('login', { forceLogin, deviceId: getDeviceId(), keep: isInstalledApp() });
-        activePerms = data.user; sessionToken = data.sessionToken; idleMinutes = data.idleMinutes || 30;
+        activePerms = data.user; sessionToken = data.sessionToken; idleMinutes = data.idleMinutes || 30; forceLock = Boolean(data.forceLock);
         if (isInstalledApp()) try { localStorage.setItem(KEEP_KEY, JSON.stringify({ email: activePerms.email, sessionToken })); } catch (_) {}
         showApp();
       } catch (err) {
@@ -280,7 +284,42 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       document.getElementById('deviceModal').classList.add('hidden'); await attemptLogin(true); setBtnLoading(btn, false);
     });
 
-    let lastActivity = Date.now();
+    let lastActivity = Date.now(), forceLock = false, lockPolicy = { all: false, users: [] as string[] };
+    const LOCK_KEY = 'reckoner_autolock', ACTIVE_KEY = 'reckoner_active';
+    // The installed app and admins can choose. The app starts Off and the browser starts On.
+    function canChooseLock() { return isInstalledApp() || Boolean(activePerms.settings); }
+    function myLockChoice() {
+      let v: string | null = null;
+      try { v = localStorage.getItem(LOCK_KEY); } catch (_) {}
+      return v || (isInstalledApp() ? 'off' : 'on');
+    }
+    function lockOn() { return forceLock || !canChooseLock() || myLockChoice() === 'on'; }
+    let savedActivityAt = 0;
+    function markActive() {
+      lastActivity = Date.now();
+      if (!sessionToken || lastActivity - savedActivityAt < 5000) return;
+      savedActivityAt = lastActivity;
+      try { localStorage.setItem(ACTIVE_KEY, String(lastActivity)); } catch (_) {}
+    }
+    // A browser admin with Auto-Lock off must not be dropped when the 1-hour Google token ends
+    function syncKeep() {
+      if (!isInstalledApp() && activePerms.settings) callApi('setKeep', { keep: !lockOn() }).catch(() => {});
+    }
+    function renderLock() {
+      const btn = document.getElementById('autoLockBtn');
+      btn.classList.toggle('hidden', !canChooseLock());
+      btn.textContent = forceLock ? 'Auto-Lock: ON (set by admin)' : `Auto-Lock: ${lockOn() ? 'ON' : 'OFF'} (tap to change)`;
+      if (!lockOn()) document.getElementById('idleCountdown').textContent = 'Off';
+    }
+    function setForceLock(value) {
+      if (Boolean(value) === forceLock) return renderLock();
+      forceLock = Boolean(value); markActive(); renderLock(); syncKeep();
+    }
+    document.getElementById('autoLockBtn').addEventListener('click', () => {
+      if (forceLock) return showToast('info', 'Auto-Lock', 'An admin has turned Auto-Lock on.');
+      try { localStorage.setItem(LOCK_KEY, lockOn() ? 'off' : 'on'); } catch (_) { return showToast('error', 'Auto-Lock', 'This browser cannot save the setting.'); }
+      markActive(); renderLock(); syncKeep();
+    });
     // Frees the server session. Works even after the Google token has expired.
     function endSession() {
       if (!sessionToken) return;
@@ -288,25 +327,25 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     }
     // Uses the clock, so it stays correct after the tab or computer sleeps
     function checkIdle() {
-      if (isInstalledApp() || !sessionToken || document.getElementById('appView').classList.contains('hidden')) return false;
+      if (!sessionToken || document.getElementById('appView').classList.contains('hidden')) return false;
+      if (!lockOn()) { lastActivity = Date.now(); document.getElementById('idleCountdown').textContent = 'Off'; return false; }
       idleRemainingSec = Math.max(0, Math.ceil(idleMinutes * 60 - (Date.now() - lastActivity) / 1000));
       document.getElementById('idleCountdown').textContent = `${String(Math.floor(idleRemainingSec/60)).padStart(2,'0')}:${String(idleRemainingSec%60).padStart(2,'0')}`;
       if (idleRemainingSec > 0) return false;
       endSession(); doLogout();
       return true;
     }
-    function resetIdleTimer() { if (!checkIdle()) lastActivity = Date.now(); }
+    function resetIdleTimer() { if (!checkIdle()) markActive(); }
     ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(evt => document.addEventListener(evt, resetIdleTimer, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
     function startIdleWatcher() {
-      lastActivity = Date.now(); if (idleInterval) clearInterval(idleInterval);
-      if (isInstalledApp()) { document.getElementById('idleCountdown').textContent = 'Off'; return; }
+      savedActivityAt = 0; markActive(); if (idleInterval) clearInterval(idleInterval);
       idleInterval = setInterval(checkIdle, 1000);
     }
 
     function doLogout() {
       if (!sessionToken) return;
-      sessionToken = '';
+      sessionToken = ''; forceLock = false;
       try { localStorage.removeItem(KEEP_KEY); } catch (_) {}
       if (idleInterval) clearInterval(idleInterval);
       document.querySelectorAll('[id$="Modal"]').forEach(el => el.classList.add('hidden'));
@@ -343,6 +382,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       document.getElementById('dashAddBtn').classList.toggle('hidden', !activePerms.add);
       document.getElementById('entriesAddBtn').classList.toggle('hidden', !activePerms.add);
       switchTab(activePerms.view ? 'dashboard' : 'new');
+      renderLock(); if (!lockOn()) syncKeep();
       checkRatesAccess();
       if (activePerms.view) await loadEntries();
       if (activePerms.settings) { await loadUsers(); await loadAudit(); await loadSecuritySettings(); }
@@ -373,7 +413,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 
     async function loadEntries(btn?: any) {
       if (btn) setBtnLoading(btn, true, 'Loading...');
-      try { const data = await callApi('listEntries'); entries = data.entries || []; names = data.names || {}; document.getElementById('userEmailBadge').textContent = names[activePerms.email] || activePerms.email; renderDashboard(); renderEntries(); }
+      try { const data = await callApi('listEntries'); setForceLock(data.forceLock); entries = data.entries || []; names = data.names || {}; document.getElementById('userEmailBadge').textContent = names[activePerms.email] || activePerms.email; renderDashboard(); renderEntries(); }
       catch (err) { showToast('error', 'Load Failed', err.message); }
       finally { if (btn) setBtnLoading(btn, false); }
     }
@@ -535,8 +575,24 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     let rateAccess: Record<string, boolean> | null = null; // null until the rates backend answers
     async function loadUsers() {
       try { const d = await callApi('listUsers'); users = d.users || []; names = d.names || {}; renderUsers(); } catch (_) { return; }
+      try { applyLockPolicy((await callApi('getLockPolicy')).policy); } catch (_) {}
       try { const r = await ratesApi('listAccess'); rateAccess = r.ok ? r.access : null; renderUsers(); } catch (_) {}
     }
+    function applyLockPolicy(policy) {
+      lockPolicy = policy;
+      (document.getElementById('lockAll') as HTMLInputElement).checked = policy.all;
+      renderUsers();
+      setForceLock(policy.all || policy.users.includes(activePerms.email));
+    }
+    async function saveLockPolicy(change) {
+      try { applyLockPolicy((await callApi('saveLockPolicy', change)).policy); showToast('success', 'Saved', 'Auto-Lock setting saved.'); }
+      catch (err) { applyLockPolicy(lockPolicy); showToast('error', 'Failed', err.message); }
+    }
+    document.getElementById('lockAll').addEventListener('change', (e) => saveLockPolicy({ all: (e.target as HTMLInputElement).checked }));
+    document.addEventListener('change', (e) => {
+      const box = e.target as HTMLInputElement;
+      if (box.dataset?.lock) saveLockPolicy({ email: box.dataset.lock, on: box.checked });
+    });
     async function toggleRates(idx, allowed) {
       const email = users[idx].email.toLowerCase();
       try {
@@ -647,9 +703,10 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
           <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background-color: var(--teal-bg); color: var(--teal);">${u.role}</span></td>
           ${['view','add','edit','del','exp','imp','notify'].map(k => `<td class="px-2 py-2.5 text-center"><input type="checkbox" ${u[k]?'checked':''} ${u.locked?'disabled':''} onchange="togglePerm(${u.idx}, '${k}', this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>`).join('')}
           <td class="px-2 py-2.5 text-center"><input type="checkbox" aria-label="Area Rates access" ${u.locked || (rateAccess && rateAccess[u.email.toLowerCase()] !== false) ? 'checked' : ''} ${u.locked || !rateAccess ? 'disabled' : ''} onchange="toggleRates(${u.idx}, this.checked)" class="w-4 h-4 accent-[var(--teal)] cursor-pointer" /></td>
+          <td class="px-2 py-2.5 text-center"><input type="checkbox" aria-label="Force Auto-Lock" data-lock="${safeText(u.email)}" ${lockPolicy.all || lockPolicy.users.includes(u.email) ? 'checked' : ''} ${lockPolicy.all ? 'disabled' : ''} class="w-4 h-4 accent-[var(--teal)] cursor-pointer"></td>
           <td class="px-2 py-2.5 text-center">${u.locked ? '<span class="text-[11px]" style="color:var(--teal);">Active</span>' : `<button onclick="toggleSuspend(${u.idx})" class="px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer" style="background-color:${u.suspended?'var(--error-bg)':'var(--teal-bg)'}; color:${u.suspended?'var(--error)':'var(--teal)'};">${u.suspended?'Suspended':'Active'}</button>`}</td>
           <td class="px-3 py-2.5 text-right">${u.locked ? '<span class="text-[11px]" style="color: var(--muted);">Owner</span>' : `<button onclick="removeUser(${u.idx})" class="text-xs font-bold underline cursor-pointer" style="color: var(--error);">Remove</button>`}</td>
-        </tr>`).join('') : `<tr><td colspan="12" class="px-4 py-6 text-center text-xs">No matching users.</td></tr>`;
+        </tr>`).join('') : `<tr><td colspan="13" class="px-4 py-6 text-center text-xs">No matching users.</td></tr>`;
     }
     document.getElementById('userSearch').addEventListener('input', renderUsers);
     document.getElementById('userRoleFilter').addEventListener('change', renderUsers);

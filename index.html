@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Reckoner Tracker" />
   <link rel="icon" type="image/svg+xml" href="./reckoner-logo.svg" />
-  <link rel="apple-touch-icon" href="./icon-180.png" />
+  <link rel="apple-touch-icon" href="./app-icon-180.png" />
   <link rel="manifest" href="./manifest.json" />
   <title>Reckoner Technical Services — Application Tracker</title>
 
@@ -337,6 +337,7 @@
           <span>Auto-Lock:</span>
           <span id="idleCountdown" class="font-mono font-bold" style="color: var(--teal);">30:00</span>
         </div>
+        <button id="autoLockBtn" type="button" class="hidden w-full px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--border); background-color: var(--input-bg);"></button>
         <div>
           <p id="userEmailBadge" class="text-xs font-semibold truncate"></p>
           <span id="userRoleBadge" class="inline-block mt-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" style="background-color: var(--teal-bg); color: var(--teal);"></span>
@@ -711,6 +712,9 @@
               <div><label class="block text-xs font-semibold mb-1">Idle Auto-Logout (Min)</label><input id="cfgIdleMin" type="number" min="5" max="240" value="30" class="at-input w-full px-3 py-2" /></div>
               <div><button id="savePolicyBtn" type="submit" class="clay-btn w-full py-2 rounded-lg text-white text-sm font-semibold cursor-pointer" style="background-color: var(--teal);">Save Policy</button></div>
             </form>
+            <label class="flex items-center justify-between gap-3 p-2.5 rounded-lg border cursor-pointer text-xs font-semibold" style="border-color: var(--border);">
+              <span>Turn Auto-Lock ON for all users</span><input id="lockAll" type="checkbox" class="w-4 h-4 accent-[var(--teal)]" />
+            </label>
           </div>
 
           <div class="clay-card p-5 space-y-4">
@@ -813,7 +817,7 @@
                     <th class="px-2 py-3 text-center">Edit</th><th class="px-2 py-3 text-center">Delete</th>
                     <th class="px-2 py-3 text-center">Export</th><th class="px-2 py-3 text-center">Import</th>
                     <th class="px-2 py-3 text-center">Notify</th><th class="px-2 py-3 text-center">Area Rates</th>
-                    <th class="px-2 py-3 text-center">Status</th><th class="px-3 py-3 text-right">Remove</th>
+                    <th class="px-2 py-3 text-center">Auto Lock</th><th class="px-2 py-3 text-center">Status</th><th class="px-3 py-3 text-right">Remove</th>
                   </tr>
                 </thead>
                 <tbody id="usersBody" class="divide-y" style="border-color: var(--border);"></tbody>
