@@ -1,5 +1,6 @@
 import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
 import { ratesNear } from './rateExtras';
+import { excelFile, printDoc } from './letterhead';
     const CLIENT_ID  = '149666864129-qt3uv9hj6kfmbl3kvpe0dq8k3earcjro.apps.googleusercontent.com';
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby1FEWh_4WZw8LA3kY1sveYipnBwpcwEEbh_PKbV7YskVc1Nu8xu0WTss-GYN3sJiZ4/exec';
     let names: Record<string, string> = {};
@@ -528,6 +529,10 @@ import { ratesNear } from './rateExtras';
       document.getElementById('receiptBody').innerHTML = `<div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Application No</span><strong class="font-mono">${e.appNo}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Customer Name</span><strong>${e.cust}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Property Address</span><strong class="text-right max-w-[60%]">${e.addr||'—'}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Bank Name</span><strong>${e.bank}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Date of Request</span><strong>${e.date}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Status</span><strong>${e.status}</strong></div><div class="flex justify-between py-1 border-b" style="border-color:var(--border);"><span>Remarks</span><strong>${e.remarks||'—'}</strong></div><div class="flex justify-between py-1 text-[11px]" style="color:var(--muted);"><span>Added By</span><span>${who(e.addedBy)||'—'}</span></div>`;
       document.getElementById('receiptModal').classList.remove('hidden');
     }
+    function printReceipt() {
+      const rows = [...document.getElementById('receiptBody').children].map(line => [...line.children].map(part => part.textContent.trim()));
+      printDoc('Application Receipt', [], rows);
+    }
     function closeReceipt() { document.getElementById('receiptModal').classList.add('hidden'); }
     function openSummaryModal() {
       const total = entries.length, p = entries.filter(x=>x.status==='Pending').length, a = entries.filter(x=>x.status==='Active').length, u = entries.filter(x=>x.status==='Updated').length;
@@ -547,7 +552,9 @@ import { ratesNear } from './rateExtras';
       if (!list.length) return showToast('warning', 'No Data', 'No entries found for export.');
       const header = ['Serial No','Application No','Customer Name','Property Address','Bank Name','Date of Request','Status','Remarks','Added By','Updated By'];
       const rows = list.map((r,i) => [i+1, r.appNo, r.cust, r.addr, r.bank, r.date, r.status, r.remarks, r.addedBy||'', r.updatedBy||'']);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buildExcelWorkbook(header, rows)], { type: 'application/vnd.ms-excel;charset=utf-8;' })); a.download = filename; a.click();
+      filename = filename.replace(/\.xls$/, '.xlsx');
+      try { await excelFile(filename, 'Applications', header, rows); }
+      catch (_) { return showToast('error', 'Export Failed', 'Check your internet and try again.'); }
       try { await callApi('logExport', { details: `${filename} (${list.length} rows)` }); } catch (_) {}
       showToast('success', 'Excel Export Ready', `Downloaded ${list.length} rows (${filename}).`);
     }
@@ -751,7 +758,7 @@ function openSatelliteMap() {
 }
 
 // Used by onclick="..." handlers in HTML
-Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
+Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, printReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
 
 // Signs this device out soon after the account is taken over on another one
 async function checkSession() {

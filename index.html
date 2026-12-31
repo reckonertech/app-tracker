@@ -607,7 +607,7 @@
 
         <section id="tab-tools" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-5">
           <div id="exportCard" class="clay-card p-5 space-y-4">
-            <h3 class="font-serif-title text-lg font-bold">Export Data (Excel .xls)</h3>
+            <h3 class="font-serif-title text-lg font-bold">Export Data (Excel .xlsx)</h3>
             <div class="grid grid-cols-2 gap-2.5">
               <button onclick="exportExcel('all')" class="clay-btn px-3 py-2.5 rounded-lg text-white text-sm font-semibold cursor-pointer" style="background-color: var(--teal);">Export All</button>
               <button onclick="exportExcel('Pending')" class="px-3 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer" style="border-color: var(--border);">Pending</button>
@@ -981,13 +981,13 @@
     <div class="clay-card w-full max-w-md p-6 space-y-4">
       <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border);">
         <img src="./reckoner-logo.svg" alt="Reckoner Logo" class="w-12 h-12 shrink-0" />
-        <div><p class="text-[10px] font-bold uppercase tracking-widest" style="color: var(--teal);">Reckoner Technical Services Private Limited</p><h3 class="font-serif-title text-lg font-bold">Application Receipt</h3></div>
+        <div><p class="text-[10px] font-bold uppercase tracking-widest" style="color: var(--teal);">Reckoner Technical Services (OPC) Private Limited</p><h3 class="font-serif-title text-lg font-bold">Application Receipt</h3><p class="text-[10px]" style="color: var(--muted);">H. No. 111, Ward No. 2, Saoner, Nagpur, Maharashtra – 441102</p></div>
         <button onclick="closeReceipt()" class="font-bold cursor-pointer">✕</button>
       </div>
       <div id="receiptBody" class="space-y-2 text-xs"></div>
       <div class="flex gap-2 pt-2">
         <button type="button" onclick="closeReceipt()" class="flex-1 py-2 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--border);">Close</button>
-        <button type="button" onclick="window.print()" class="clay-btn flex-1 py-2 rounded-xl text-white text-xs font-semibold cursor-pointer" style="background-color: var(--teal);">Print / Save PDF</button>
+        <button type="button" onclick="printReceipt()" class="clay-btn flex-1 py-2 rounded-xl text-white text-xs font-semibold cursor-pointer" style="background-color: var(--teal);">Print / Save PDF</button>
       </div>
     </div>
   </div>

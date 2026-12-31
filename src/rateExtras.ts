@@ -1,4 +1,5 @@
 // Navigate, photo, average, export and "rates near this application"
+import { excelFile, printDoc } from './letterhead';
 type Api = (action: string, payload?: any) => Promise<any>;
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let api: Api, photoIds = new Set<string>();
@@ -61,22 +62,8 @@ export function addExportButtons(box: HTMLElement, head: string[], rows: (string
   if (!rows.length) return;
   box.insertAdjacentHTML('afterbegin', '<div class="flex gap-2 pb-2 text-sm font-semibold"><button type="button" class="px-3 py-2 rounded-lg border cursor-pointer">Export Excel</button><button type="button" class="px-3 py-2 rounded-lg border cursor-pointer">Export PDF</button></div>');
   const [excel, pdf] = box.firstElementChild!.querySelectorAll('button');
-  excel.addEventListener('click', () => {
-    // A leading = + - @ would run as a formula in Excel
-    const cell = (v: string | number) => `"${String(v).replace(/^([=+@]|-(?!\d))/, "'$1").replace(/"/g, '""')}"`;
-    const csv = '\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'area-rates.csv' });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  });
-  pdf.addEventListener('click', () => {
-    const win = window.open('', '_blank');
-    if (!win) return alert('Allow pop-ups to export the PDF.');
-    const tr = (r: (string | number)[], tag: string) => `<tr>${r.map(v => `<${tag}>${esc(v)}</${tag}>`).join('')}</tr>`;
-    win.document.write(`<title>Area Rates</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left}</style><h2>Area Rates</h2><table>${tr(head, 'th')}${rows.map(r => tr(r, 'td')).join('')}</table>`);
-    win.document.close();
-    win.print();
-  });
+  excel.addEventListener('click', () => excelFile('area-rates.xlsx', 'Area Rates', head, rows).catch(() => alert('Could not create the Excel file. Check your internet.')));
+  pdf.addEventListener('click', () => printDoc('Area Rates', head, rows));
 }
 
 // Finds the application's address on the map and searches rates around it

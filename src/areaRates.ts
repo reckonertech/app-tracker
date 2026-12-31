@@ -217,7 +217,7 @@ function draw() {
   $('arList').querySelectorAll('button[data-edit]').forEach((btn: any) => btn.addEventListener('click', () => openEdit(near[Number(btn.dataset.edit)].r)));
   $('arList').querySelectorAll('button[data-i]').forEach((btn: any) => btn.addEventListener('click', () => { const { r } = near[Number(btn.dataset.i)]; map!.setView([r.lat, r.lng], 17); history(keyOf(r)); }));
   addExportButtons($('arList'), ['Property Name', 'Property Category', 'Property Type', 'Rate', 'Unit', 'Latitude', 'Longitude', 'Date'],
-    near.map(({ r }) => [r.name, categoryOf(r), typeOf(r), r.rate, r.unit, r.lat, r.lng, day(r)]));
+    near.map(({ r }) => [r.name, categoryOf(r), typeOf(r), r.rate, r.unit, +r.lat.toFixed(6), +r.lng.toFixed(6), day(r)]));
   const open = $('arHistory').dataset.key;
   if (open) history(open);
 }
