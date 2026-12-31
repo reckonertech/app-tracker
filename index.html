@@ -969,6 +969,8 @@
             <span>Unauthorized Login / Security Alert</span><input id="npSecurity" type="checkbox" checked class="w-4 h-4 accent-[var(--teal)]" />
           </label>
         </div>
+        <button type="button" onclick="testMyNotification(this)" class="w-full py-2.5 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--teal); color: var(--teal);">Test Notification on This Device</button>
+        <p id="myTestResult" class="hidden text-xs font-semibold"></p>
         <div class="flex gap-2 pt-2">
           <button type="button" onclick="closeNotifModal()" class="flex-1 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color: var(--border);">Cancel</button>
           <button id="saveNotifBtn" type="submit" class="clay-btn flex-1 py-2.5 rounded-xl text-white text-xs font-semibold cursor-pointer" style="background-color: var(--teal);">Save &amp; Enable</button>

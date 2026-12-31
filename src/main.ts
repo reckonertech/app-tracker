@@ -132,12 +132,54 @@ import { excelFile, printDoc } from './letterhead';
       } catch (err) { showToast('error', 'Failed', err.message); }
     }
 
+// Sends a real push from the server to this device and waits for it to arrive
+    async function testMyNotification(btn) {
+      const out = document.getElementById('myTestResult')!;
+      const show = (text: string, ok?: boolean) => { out.textContent = text; out.style.color = ok === undefined ? 'var(--muted)' : ok ? 'var(--teal)' : 'var(--error)'; out.classList.remove('hidden'); };
+      setBtnLoading(btn, true, 'Testing...');
+      try {
+        if (!messaging || !('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('This browser does not support notifications. On iPhone, add the app to the Home Screen first.');
+        if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Allow them in browser site settings.');
+        await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+        const reg = await navigator.serviceWorker.ready;
+        const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
+        if (!token) throw new Error('Could not register this device.');
+        await callApi('saveFcmToken', { fcmToken: token });
+        const started = Date.now();
+        await callApi('testPush', { fcmToken: token });
+        show('Sent. Waiting for it to arrive...');
+        let got = false;
+        while (!got && Date.now() - started < 20000) {
+          await new Promise(r => setTimeout(r, 1000));
+          got = notificationsList.some(n => n.title === 'Test Alert' && n.createdAt >= started);
+        }
+        if (got) show('✓ Notifications are working on this device.', true);
+        else show('✕ Sent by the server but not received. Keep this screen open and try again.', false);
+      } catch (err: any) { show('✕ ' + err.message, false); }
+      finally { setBtnLoading(btn, false); }
+    }
+
+        // On every login: link this device to the signed-in user again, or ask them to turn alerts on
+    async function syncPush() {
+      if (!messaging || !('serviceWorker' in navigator) || !('Notification' in window)) return;
+      const { enabled, ...prefs } = readNotifPrefs();
+      if (enabled === false) return;
+      if (Notification.permission === 'default') return openNotifModal();
+      if (Notification.permission !== 'granted') return showToast('warning', 'Notifications Blocked', 'Allow notifications in your browser site settings.');
+      try {
+        await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+        const reg = await navigator.serviceWorker.ready;
+        const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
+        if (token) await callApi('saveFcmToken', { fcmToken: token, ...(Object.keys(prefs).length ? { prefs } : {}) });
+      } catch (err) { console.warn('Push sync failed', err); }
+    }
+
     async function enablePushAlerts(btn, prefs?) {
       if (!messaging || !('serviceWorker' in navigator)) return showToast('warning', 'Not Configured', 'Add your Firebase config in index.html & firebase-messaging-sw.js first.');
       setBtnLoading(btn, true, 'Enabling...');
       try {
         const perm = await Notification.requestPermission();
-        if (perm !== 'granted') throw new Error('Notification permission denied.');
+        if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Notifications are blocked. Allow them in your browser site settings.' : 'Please tap Allow on the notification popup.');
         const reg = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
         const token = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: reg });
         if (!token) throw new Error('Could not generate push token.');
@@ -383,6 +425,7 @@ import { excelFile, printDoc } from './letterhead';
       document.getElementById('entriesAddBtn').classList.toggle('hidden', !activePerms.add);
       switchTab(activePerms.view ? 'dashboard' : 'new');
       renderLock(); if (!lockOn()) syncKeep();
+      syncPush();
       checkRatesAccess();
       if (activePerms.view) await loadEntries();
       if (activePerms.settings) { await loadUsers(); await loadAudit(); await loadSecuritySettings(); }
@@ -758,7 +801,7 @@ function openSatelliteMap() {
 }
 
 // Used by onclick="..." handlers in HTML
-Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, printReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
+Object.assign(window, { testMyNotification, openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, printReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
 
 // Signs this device out soon after the account is taken over on another one
 async function checkSession() {
