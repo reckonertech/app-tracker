@@ -21,6 +21,10 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
         const body = (payload.notification && payload.notification.body) || '';
         pushNotification('info', title, body);
         showToast('info', title, body);
+        // Firebase shows no system notification while the app is open, so show it here
+        if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+          navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body, icon: './app-icon-192.png' })).catch(() => {});
+        }
       });
     }
 
@@ -206,11 +210,11 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     });
 
     async function callApi(action: string, payload: any = {}) {
-      const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, idToken, sessionToken, ...payload }) });
+      const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, idToken, sessionToken, me: activePerms.email, ...payload }) });
       const data = await res.json();
       if (!data.ok) {
         const msg = data.error || 'Server error';
-        if (msg === 'Please sign in again.' && sessionToken) { showToast('warning', 'Session Ended', msg); endSession(); doLogout(); }
+        if ((msg === 'Please sign in again.' || msg.startsWith('Your account is currently suspended') || msg === 'This Gmail is not allowed.') && sessionToken) { showToast('warning', 'Session Ended', msg); endSession(); doLogout(); }
         if (msg.startsWith('SESSION_REPLACED') || msg.startsWith('SESSION_EXPIRED')) { showToast('warning', 'Session Ended', msg.replace(/^SESSION_\w+:\s*/, '')); doLogout(); }
         throw new Error(msg);
       }
@@ -225,14 +229,45 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     };
     async function handleCredentialResponse(response) { idToken = response.credential; await attemptLogin(false); }
 
+    // A random ID kept in this browser, so signing in again here is not treated as another device
+    function getDeviceId() {
+      try {
+        let id = localStorage.getItem('reckoner_device');
+        if (!id) { id = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`; localStorage.setItem('reckoner_device', id); }
+        return id;
+      } catch (_) { return ''; }
+    }
+
+    // The installed Android / iPhone app stays signed in until Sign out. Browsers keep auto-logout.
+    const KEEP_KEY = 'reckoner_keep';
+    function isInstalledApp() { return window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true; }
+    function showApp() {
+      document.getElementById('folderStage').classList.add('is-open');
+      setTimeout(() => { document.getElementById('loginView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden'); setupRoleUI(); startIdleWatcher(); }, 280);
+    }
+    async function resumeSession() {
+      let saved: any = null;
+      try { saved = JSON.parse(localStorage.getItem(KEEP_KEY) || 'null'); } catch (_) {}
+      if (!saved || !isInstalledApp()) return;
+      sessionToken = saved.sessionToken; activePerms = { email: saved.email };
+      try {
+        const data = await callApi('resume');
+        activePerms = data.user; idleMinutes = data.idleMinutes || 30;
+        showApp();
+      } catch (err) {
+        // Keep the saved sign-in if the phone was only offline
+        if (sessionToken) { sessionToken = ''; activePerms = {}; showToast('warning', 'Could Not Connect', 'Check your internet and reopen the app.'); }
+      }
+    }
+
     async function attemptLogin(forceLogin) {
       const errBox = document.getElementById('loginError'), errMsg = document.getElementById('loginErrMsg'), loader = document.getElementById('gsiLoading');
       errBox.classList.add('hidden'); loader.classList.remove('hidden');
       try {
-        const data = await callApi('login', { forceLogin });
+        const data = await callApi('login', { forceLogin, deviceId: getDeviceId(), keep: isInstalledApp() });
         activePerms = data.user; sessionToken = data.sessionToken; idleMinutes = data.idleMinutes || 30;
-        document.getElementById('folderStage').classList.add('is-open');
-        setTimeout(() => { document.getElementById('loginView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden'); setupRoleUI(); startIdleWatcher(); }, 280);
+        if (isInstalledApp()) try { localStorage.setItem(KEEP_KEY, JSON.stringify({ email: activePerms.email, sessionToken })); } catch (_) {}
+        showApp();
       } catch (err) {
         if (err.message.startsWith('ACTIVE_OTHER_DEVICE')) document.getElementById('deviceModal').classList.remove('hidden');
         else { errMsg.textContent = err.message; errBox.classList.remove('hidden'); showToast('error', 'Login Blocked', err.message); }
@@ -253,7 +288,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     }
     // Uses the clock, so it stays correct after the tab or computer sleeps
     function checkIdle() {
-      if (!sessionToken || document.getElementById('appView').classList.contains('hidden')) return false;
+      if (isInstalledApp() || !sessionToken || document.getElementById('appView').classList.contains('hidden')) return false;
       idleRemainingSec = Math.max(0, Math.ceil(idleMinutes * 60 - (Date.now() - lastActivity) / 1000));
       document.getElementById('idleCountdown').textContent = `${String(Math.floor(idleRemainingSec/60)).padStart(2,'0')}:${String(idleRemainingSec%60).padStart(2,'0')}`;
       if (idleRemainingSec > 0) return false;
@@ -265,12 +300,14 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
     function startIdleWatcher() {
       lastActivity = Date.now(); if (idleInterval) clearInterval(idleInterval);
+      if (isInstalledApp()) { document.getElementById('idleCountdown').textContent = 'Off'; return; }
       idleInterval = setInterval(checkIdle, 1000);
     }
 
     function doLogout() {
       if (!sessionToken) return;
       sessionToken = '';
+      try { localStorage.removeItem(KEEP_KEY); } catch (_) {}
       if (idleInterval) clearInterval(idleInterval);
       document.querySelectorAll('[id$="Modal"]').forEach(el => el.classList.add('hidden'));
       stopAreaRates();
@@ -323,16 +360,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
     async function ratesApi(action: string, payload: any = {}) {
       const res = await fetch(RATES_URL, { method: 'POST', body: JSON.stringify({ action, idToken, sessionToken, email: activePerms.email, ...payload }) });
       const data = await res.json();
-      if (action === 'addRate' && data.saved) notifyNewRate(payload.record);
       return data;
-    }
-    // Tells the main script to send the "New Rate" push. A failure never blocks saving.
-    async function notifyNewRate(r) {
-      try {
-        const a = await ratesApi('listAccess').catch(() => null);
-        const blocked = a && a.ok ? Object.keys(a.access).filter(e => a.access[e] === false) : [];
-        await callApi('notifyRate', { name: r.name, type: r.type, rate: r.rate, unit: r.unit, blocked });
-      } catch (err) { console.warn('Rate notification failed', err); }
     }
     initAreaRates(ratesApi);
     async function checkRatesAccess() {
@@ -662,5 +690,7 @@ function openSatelliteMap() {
 
 // Used by onclick="..." handlers in HTML
 Object.assign(window, { openSatelliteMap, clearLockout, clearLogs, closeEdit, closeNotifInbox, closeNotifModal, closeReceipt, closeSummaryModal, closeViewEntry, copySummary, deleteOne, deleteRange, downloadDemoImport, exportExcel, exportRange, jumpToOverdue, loadEntries, markAllNotifsRead, markNotifRead, openEdit, openNotifInbox, openNotifModal, openReceipt, openSummaryModal, openViewEntry, quickStatus, removeUser, switchTab, testNotification, togglePerm, toggleRates, toggleSidebar, toggleSuspend });
+
+resumeSession();
 
 export {};
