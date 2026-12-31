@@ -402,7 +402,7 @@ import { initAreaRates, startAreaRates, stopAreaRates } from './areaRates';
       const data = await res.json();
       return data;
     }
-    initAreaRates(ratesApi);
+    initAreaRates(ratesApi, () => Boolean(activePerms.edit));
     async function checkRatesAccess() {
       if (!activePerms.view) return;
       let allowed = true;

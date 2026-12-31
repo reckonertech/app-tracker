@@ -35,6 +35,7 @@ const typeOf = (r: { type: string }) => r.type === 'Plot' ? 'Residential Plot' :
 const categoryOf = (r: { type: string; category?: string }) => r.category || Object.keys(CATEGORIES).find(c => CATEGORIES[c].includes(typeOf(r))) || '';
 const $ = (id: string) => document.getElementById(id) as any;
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let canEdit: () => boolean = () => false;
 let api: Api, map: L.Map | null = null, layer: L.LayerGroup, watch: number | null = null;
 let here: { lat: number; lng: number; acc: number } | null = null;
 let server: Rate[] = [], centred = false;
@@ -98,6 +99,70 @@ async function alertNearby() {
   }
 }
 
+// Same name and type within 100 m is one property, so its older rates form the history
+function groupKeys(all: Rate[]) {
+  const keys = new Map<Rate, string>(), groups: Rate[] = [];
+  all.forEach(r => {
+    const same = groups.find(g => g.name.toLowerCase() === r.name.toLowerCase() && typeOf(g) === typeOf(r) && L.latLng(g.lat, g.lng).distanceTo([r.lat, r.lng]) <= 100);
+    if (!same) groups.push(r);
+    keys.set(r, String(groups.indexOf(same || r)));
+  });
+  return keys;
+}
+
+// Saved properties, each with its records from oldest to newest
+function properties() {
+  const all = [...server].sort((x, y) => x.date.localeCompare(y.date)), keys = groupKeys(all), map = new Map<string, Rate[]>();
+  all.forEach(r => map.set(keys.get(r)!, [...(map.get(keys.get(r)!) || []), r]));
+  return [...map.values()];
+}
+
+let editing: Rate[] = [], choices: Rate[][] = [];
+function fillEdit() {
+  editing = choices[Number($('arePick').value)] || [];
+  const r = editing[editing.length - 1];
+  $('areSave').disabled = !r;
+  if (!r) { ['areName', 'areCoords', 'areRate'].forEach(id => $(id).value = ''); return; }
+  $('areName').value = r.name;
+  $('areCoords').value = coordText(r);
+  $('areCategory').value = categoryOf(r) || 'Residential';
+  fillTypes('areCategory', 'areType');
+  $('areType').value = typeOf(r);
+  $('areRate').value = r.rate;
+  $('areUnit').value = r.unit;
+  $('areMsg').textContent = '';
+}
+
+// Lists properties matching a name, or within 100 m of a latitude, longitude
+function findEdit() {
+  const text = $('areFind').value.trim(), point = parseCoords(text);
+  choices = properties().filter(list => {
+    const r = list[list.length - 1];
+    return point ? L.latLng(point.lat, point.lng).distanceTo([r.lat, r.lng]) <= 100 : r.name.toLowerCase().includes(text.toLowerCase());
+  });
+  $('arePick').replaceChildren(...choices.map((list, i) => { const r = list[list.length - 1]; return new Option(`${r.name} (${typeOf(r)}) - ₹${r.rate}/${r.unit}`, String(i)); }));
+  if (!choices.length) $('arePick').replaceChildren(new Option('No property found', ''));
+  fillEdit();
+}
+
+function openEdit(record?: Rate) {
+  $('areFind').value = record ? record.name : $('arSearch').value.trim();
+  findEdit();
+  if (record) { const i = choices.findIndex(list => list.some(r => r.id === record.id)); if (i >= 0) { $('arePick').value = String(i); fillEdit(); } }
+  $('arEditModal').classList.remove('hidden');
+}
+const closeEdit = () => $('arEditModal').classList.add('hidden');
+
+// Puts the phone's location into a coordinates box, or explains why it cannot
+function useLocation(inputId: string, msgId: string) {
+  const say = (text: string, bad = true) => { $(msgId).textContent = text; $(msgId).style.color = bad ? 'var(--error)' : 'var(--teal)'; };
+  if (!here) return say(locationError || 'Still finding your location. Wait a few seconds and tap again.');
+  if (here.acc > 100) return say(`Your location is not accurate enough (off by up to ${distance(here.acc)}). Turn on GPS / Wi-Fi and allow precise location, or tap the property on the map.`);
+  say('Location added. Check the coordinates above.', false);
+  $(inputId).value = coordText(here);
+  return { lat: here.lat, lng: here.lng };
+}
+
 function draw() {
   if (!map) return;
   layer.clearLayers();
@@ -108,16 +173,12 @@ function draw() {
   if (picked) L.circleMarker([picked.lat, picked.lng], { radius: 11, color: '#7C3AED', dashArray: '4', interactive: false }).addTo(layer);
 
   const all = [...server, ...pending()].sort((x, y) => x.date.localeCompare(y.date));
-  // Same name and type within 100 m is one property, so its older rates form the history
-  const keys = new Map<Rate, string>(), groups: Rate[] = [];
-  all.forEach(r => {
-    const same = groups.find(g => g.name.toLowerCase() === r.name.toLowerCase() && typeOf(g) === typeOf(r) && L.latLng(g.lat, g.lng).distanceTo([r.lat, r.lng]) <= 100);
-    if (!same) groups.push(r);
-    keys.set(r, String(groups.indexOf(same || r)));
-  });
+  const keys = groupKeys(all);
   const keyOf = (r: Rate) => keys.get(r)!;
   const latest = new Map<string, Rate>();
   all.forEach(r => latest.set(keyOf(r), r));
+  $('arNames').replaceChildren(...[...new Set([...latest.values()].map(r => r.name))].map(n => new Option(n)));
+  $('arUpdate').classList.toggle('hidden', !canEdit());
   const category = $('arFilterCategory').value, type = $('arFilter').value, sort = $('arSort').value;
   const perSqft = (r: Rate) => r.unit === 'sq m' ? r.rate / 10.7639 : r.rate;
   const near = [...latest.values()]
@@ -147,9 +208,10 @@ function draw() {
   $('arTotal').textContent = `Total saved properties: ${latest.size}`;
 
   $('arList').innerHTML = near.length
-    ? `<div class="clay-card overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr>${['Property Name', 'Property Category', 'Property Type', 'Rate', 'Distance', 'Coordinates', 'Date'].map(h => `<th class="px-3 py-2">${h}</th>`).join('')}</tr></thead><tbody>${near.map(({ r, d }, i) => `<tr><td class="px-3 py-2"><button type="button" data-i="${i}" class="underline cursor-pointer font-semibold">${esc(r.name)}</button></td><td class="px-3 py-2">${esc(categoryOf(r))}</td><td class="px-3 py-2">${esc(typeOf(r))}</td><td class="px-3 py-2 font-bold whitespace-nowrap" style="color:${colourOf(categoryOf(r))}">${price(r)}</td><td class="px-3 py-2 whitespace-nowrap">${d === null ? '-' : `${d} m`}</td><td class="px-3 py-2 whitespace-nowrap">${coordText(r)}</td><td class="px-3 py-2 whitespace-nowrap">${day(r)}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="clay-card overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr>${['Property Name', 'Property Category', 'Property Type', 'Rate', 'Distance', 'Coordinates', 'Date', ...(canEdit() ? ['Update'] : [])].map(h => `<th class="px-3 py-2">${h}</th>`).join('')}</tr></thead><tbody>${near.map(({ r, d }, i) => `<tr><td class="px-3 py-2"><button type="button" data-i="${i}" class="underline cursor-pointer font-semibold">${esc(r.name)}</button></td><td class="px-3 py-2">${esc(categoryOf(r))}</td><td class="px-3 py-2">${esc(typeOf(r))}</td><td class="px-3 py-2 font-bold whitespace-nowrap" style="color:${colourOf(categoryOf(r))}">${price(r)}</td><td class="px-3 py-2 whitespace-nowrap">${d === null ? '-' : `${d} m`}</td><td class="px-3 py-2 whitespace-nowrap">${coordText(r)}</td><td class="px-3 py-2 whitespace-nowrap">${day(r)}</td>${canEdit() ? `<td class="px-3 py-2"><button type="button" data-edit="${i}" class="px-3 py-1 rounded-lg border text-xs font-semibold cursor-pointer" style="border-color:var(--teal);color:var(--teal)">Update</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
     : `<p class="text-sm" style="color:var(--muted)">${nameQuery ? 'No property matches that name.' : centre ? `No records within ${radius} m.` : 'Waiting for your location. You can search in the meantime.'}</p>`;
-  $('arList').querySelectorAll('button').forEach((btn: any) => btn.addEventListener('click', () => { const { r } = near[Number(btn.dataset.i)]; map!.setView([r.lat, r.lng], 17); history(keyOf(r)); }));
+  $('arList').querySelectorAll('button[data-edit]').forEach((btn: any) => btn.addEventListener('click', () => openEdit(near[Number(btn.dataset.edit)].r)));
+  $('arList').querySelectorAll('button[data-i]').forEach((btn: any) => btn.addEventListener('click', () => { const { r } = near[Number(btn.dataset.i)]; map!.setView([r.lat, r.lng], 17); history(keyOf(r)); }));
   const open = $('arHistory').dataset.key;
   if (open) history(open);
 }
@@ -161,8 +223,37 @@ function fillTypes(categoryId: string, typeId: string, allLabel?: string) {
   $(typeId).replaceChildren(...(allLabel ? [new Option(allLabel, '')] : []), ...types.map(t => new Option(t)));
 }
 
-export function initAreaRates(callApi: Api) {
+export function initAreaRates(callApi: Api, mayEdit: () => boolean) {
   api = callApi;
+  canEdit = mayEdit;
+  $('areCategory').replaceChildren(...Object.keys(CATEGORIES).map(c => new Option(c)));
+  $('areCategory').addEventListener('change', () => fillTypes('areCategory', 'areType'));
+  $('arUpdate').addEventListener('click', () => openEdit());
+  $('areFind').addEventListener('input', findEdit);
+  $('arePick').addEventListener('change', fillEdit);
+  $('areCancel').addEventListener('click', closeEdit);
+  $('areMine').addEventListener('click', () => useLocation('areCoords', 'areMsg'));
+  $('arEditForm').addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+    const say = (text: string) => { $('areMsg').textContent = text; $('areMsg').style.color = 'var(--error)'; };
+    const last = editing[editing.length - 1], point = parseCoords($('areCoords').value);
+    const record = { id: last?.id, name: $('areName').value.trim(), category: $('areCategory').value, type: $('areType').value, rate: Number($('areRate').value), unit: $('areUnit').value, lat: point?.lat, lng: point?.lng };
+    if (!last) return;
+    if (!point) return say('Enter coordinates as latitude, longitude.');
+    if (!record.name || !(record.rate > 0)) return say('Enter a name and a valid rate.');
+    $('areSave').disabled = true; $('areSave').textContent = 'Updating...';
+    try {
+      const res = await api('updateRate', { ids: editing.map(r => r.id), record });
+      if (!res.ok) throw new Error(res.error);
+      closeEdit();
+      status(`Updated ${record.name}`);
+      $('arHistory').dataset.key = ''; $('arHistory').innerHTML = '';
+      searched = point; nameQuery = ''; $('arSearch').value = coordText(point);
+      map?.setView([point.lat, point.lng], zoom());
+      await sync();
+    } catch (err: any) { say(err.message || 'Could not update. Check your internet.'); }
+    finally { $('areSave').disabled = false; $('areSave').textContent = 'Update'; }
+  });
   $('arLegend').innerHTML = Object.keys(COLOURS).map(c => `<span class="flex items-center gap-1 font-semibold" style="color:${COLOURS[c]}">${icon3d(c)}${c}</span>`).join('');
   const names = Object.keys(CATEGORIES);
   $('arCategory').replaceChildren(...names.map(c => new Option(c)));
@@ -190,14 +281,8 @@ export function initAreaRates(callApi: Api) {
   });
   $('arClear').addEventListener('click', () => { $('arSearch').value = ''; searched = null; nameQuery = ''; clearHistory(); draw(); if (here) map?.setView([here.lat, here.lng], zoom()); });
   $('arMine').addEventListener('click', () => {
-    // Show the result beside the button, where the user is looking
-    const say = (text: string, bad = true) => { $('arMineMsg').textContent = text; $('arMineMsg').style.color = bad ? 'var(--error)' : 'var(--teal)'; };
-    if (!here) return say(locationError || 'Still finding your location. Wait a few seconds and tap again.');
-    if (here.acc > 100) return say(`Your location is not accurate enough (off by up to ${distance(here.acc)}). Turn on GPS / Wi-Fi and allow precise location, or tap the property on the map.`);
-    say('Location added. Check the coordinates above.', false);
-    picked = { lat: here.lat, lng: here.lng };
-    $('arCoords').value = coordText(picked);
-    draw();
+    const point = useLocation('arCoords', 'arMineMsg');
+    if (point) { picked = point; draw(); }
   });
   $('arCoords').addEventListener('change', () => {
     picked = parseCoords($('arCoords').value);
