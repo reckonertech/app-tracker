@@ -1,1 +1,19 @@
-{"name":"reckoner-tracker","private":true,"type":"module","scripts":{"dev":"vite","build":"tsc && vite build","preview":"vite preview"},"devDependencies":{"@types/leaflet":"^1.9.23","typescript":"^7.1.2","vite":"^8.4.6"},"dependencies":{"leaflet":"^1.9.4"}}
+{
+  "name": "reckoner-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "leaflet": "^1.9.4"
+  }
+}
