@@ -23,7 +23,8 @@ export function printDoc(title: string, head: string[], rows: Rows) {
 }
 
 export async function excelFile(filename: string, title: string, head: string[], rows: Rows) {
-  const ExcelJS = (await import('exceljs')).default;
+  // After a new deploy an already-open app still asks for the old file, so reload to get the new one
+  const ExcelJS = (await import('exceljs').catch(e => { location.reload(); throw e; })).default;
   const book = new ExcelJS.Workbook(), sheet = book.addWorksheet(title.slice(0, 31));
   sheet.columns = head.map((h, i) => ({ width: Math.min(45, Math.max(14, h.length + 4, ...rows.map(r => String(r[i] ?? '').length + 2))) }));
   const last = Math.max(head.length, 6);
@@ -39,17 +40,20 @@ export async function excelFile(filename: string, title: string, head: string[],
   });
   try {
     const bytes = await (await fetch(LOGO)).arrayBuffer();
-    // find the column position that puts a 72px logo in the middle (one width unit is about 7px)
-    const widths = Array.from({ length: last }, (_, i) => (sheet.getColumn(i + 1).width || 9) * 7);
+    // centre the 72px logo. Positions are in EMU (9525 per px), a column is about width * 7 + 5 px
+    const widths = Array.from({ length: last }, (_, i) => Math.round((sheet.getColumn(i + 1).width || 9) * 7 + 5));
     let x = (widths.reduce((a, b) => a + b, 0) - 72) / 2, col = 0;
-    while (col < last - 1 && x > widths[col]) x -= widths[col++];
-    sheet.addImage(book.addImage({ buffer: bytes as any, extension: 'png' }), { tl: { col: col + x / widths[col], row: 0.02 }, ext: { width: 72, height: 72 } });
+    while (col < last - 1 && x >= widths[col]) x -= widths[col++];
+    const tl = { nativeCol: col, nativeColOff: Math.round(x * 9525), nativeRow: 0, nativeRowOff: 19050 };
+    sheet.addImage(book.addImage({ buffer: bytes as any, extension: 'png' }), { tl: tl as any, ext: { width: 72, height: 72 } });
   } catch {} // the report is still useful without the logo
   sheet.addRow([]);
   const header = sheet.addRow(head);
   header.font = { bold: true };
   header.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDF5DC' } }; });
   rows.forEach(r => sheet.addRow(r));
+  // keep everything on one page width, centred, when printed
+  sheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true };
   const blob = new Blob([await book.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename });
   link.click();
